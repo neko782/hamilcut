@@ -13,7 +13,7 @@ import ./player.bend as P
 import ./run.bend as R
 import ./view.bend as V
 
-# delay: milliseconds per move. due: when the next one is. over: the end of this
+# delay: milliseconds per move, 0 for as fast as it goes. due: when the next one is. over: the end of this
 # game was announced
 type Show is Data:
   Show{run: R.Run, smart: Bool, loop: Bool, paused: Bool, delay: Nat, due: Nat, moves: U32, over: Bool}
@@ -42,9 +42,9 @@ def press(code: U32, s: Show) -> Maybe<&2, Show>:
     case 114 Show{run, smart, loop, paused, delay, due, moves, over}:
       Some{new(seed_of(run), smart, loop, delay)}
     case 63232 Show{run, smart, loop, paused, delay, due, moves, over}:
-      Some{Show{run, smart, loop, paused, Nat.max(1n, Nat.div(delay, 2n)), 0n, moves, over}}
+      Some{Show{run, smart, loop, paused, Nat.div(delay, 2n), 0n, moves, over}}
     case 63233 Show{run, smart, loop, paused, delay, due, moves, over}:
-      Some{Show{run, smart, loop, paused, Nat.min(800n, Nat.mul(delay, 2n)), due, moves, over}}
+      Some{Show{run, smart, loop, paused, Nat.min(800n, Nat.max(1n, Nat.mul(delay, 2n))), due, moves, over}}
     case _ s2:
       Some{s2}
 
@@ -67,6 +67,11 @@ def events(es: List<Event>, s: Show) -> Maybe<&2, Show>:
 # Time
 # ----
 
+# When the next move is, after one that was due at `due`. Delays shorter than a
+# frame catch up, but not for time spent paused or held up.
+def later(+due: Nat, +now: Nat, +delay: Nat) -> Nat:
+  Nat.add(delay, Nat.max(due, Nat.sub(now, 50n)))
+
 # one move of the verified player, or word of its victory, once
 def move(+now: Nat, s: Show) -> IO(Maybe<Show>):
   match s:
@@ -77,21 +82,47 @@ def move(+now: Nat, s: Show) -> IO(Maybe<Show>):
     case Show{run, smart, loop, paused, delay, due, moves, True{}}:
       IO.pure(Maybe<Show>, Some{Show{run, smart, loop, paused, delay, due, moves, True{}}})
     case Show{run, +smart, loop, paused, +delay, due, moves, over}:
-      IO.pure(Maybe<Show>, Some{Show{R.tick(16n, 16n, 256n, smart, run), smart, loop, paused, delay, Nat.add(now, delay), (moves + 1 : U32), over}})
+      IO.pure(Maybe<Show>, Some{Show{R.tick(16n, 16n, 256n, smart, run), smart, loop, paused, delay, later(due, now, delay), (moves + 1 : U32), over}})
 
-def move.if(ready: Bool, now: Nat, s: Show) -> IO(Maybe<Show>):
-  match ready:
+def ready(s: Show, +now: Nat) -> Bool:
+  Show{run, smart, loop, paused, delay, due, moves, over} = s
+  Bool.not(paused || over) && Nat.is_le(due, now)
+
+# the milliseconds of a frame that may go into moves
+def budget() -> Nat:
+  24n
+
+def moves.then(s: Maybe<Show>, rest: Show -> IO(Maybe<Show>)) -> IO(Maybe<Show>):
+  match s:
+    case Some{s}:
+      rest(s)
+    case None{}:
+      IO.pure(Maybe<Show>, None{})
+
+def moves.if(go: Bool, now: Nat, s: Show, rest: Show -> IO(Maybe<Show>)) -> IO(Maybe<Show>):
+  match go:
     case True{}:
-      move(now, s)
+      IO.bind(Maybe<Show>, Maybe<Show>, move(now, s), s2 => moves.then(s2, rest))
     case False{}:
       IO.pure(Maybe<Show>, Some{s})
+
+# As many moves as are due, until the time is `end`; n bounds them. The clock is
+# read again after every move.
+def moves(n: Nat, +end: Nat, +s: Show) -> IO(Maybe<Show>):
+  match n:
+    case 0n:
+      IO.pure(Maybe<Show>, Some{s})
+    case 1n+p:
+      do IO<Maybe<Show>>:
+        +now : Nat <- IO.now()
+        moves.if(ready(s, now) && Nat.is_lt(now, end), now, s, s2 => moves(p, end, s2))
 
 def frame(s: Maybe<&2, Show>, +now: Nat) -> IO(Maybe<Show>):
   match s:
     case None{}:
       IO.pure(Maybe<Show>, None{})
-    case Some{Show{run, smart, loop, +paused, delay, +due, moves, over}}:
-      move.if(Bool.not(paused) && Nat.is_le(due, now), now, Show{run, smart, loop, paused, delay, due, moves, over})
+    case Some{s}:
+      moves(1000n, Nat.add(now, budget()), s)
 
 # The picture is kept and drawn again only after a move or a key: most frames
 # change nothing.
@@ -120,14 +151,23 @@ def count(s: Show) -> U32:
   Show{run, smart, loop, paused, delay, due, moves, over} = s
   moves
 
-def after(quiet: Bool, before: U32, old: Image, s: Maybe<Show>) -> IO(Maybe<Screen>):
+# rest a little when nothing moved
+def rest(same: Bool) -> IO(Unit):
+  match same:
+    case True{}:
+      IO.sleep(4)
+    case False{}:
+      IO.pure(Unit, Unit{})
+
+def after(+quiet: Bool, +before: U32, old: Image, s: Maybe<Show>) -> IO(Maybe<Screen>):
   match s:
     case None{}:
       IO.pure(Maybe<Screen>, None{})
     case Some{+s2}:
+      +same = U32.is_eq(before, count(s2))
       do IO<Maybe<Screen>>:
-        IO.sleep(4)
-        return Some{redraw(quiet && U32.is_eq(before, count(s2)), s2, old)}
+        rest(same)
+        return Some{redraw(quiet && same, s2, old)}
 
 def step(quiet: Bool, es: List<Event>, s: Screen) -> IO(Maybe<Screen>):
   Screen{+show, image} = s
@@ -153,7 +193,7 @@ def view(s: Screen) -> Screen & Image:
 def play(+seed: U32) -> IO(Unit):
   do IO<Unit>:
     IO.print("seed " ++ U32.show(seed))
-    App.run(~Screen, ~App{view, tick}, "ouroboros", 1024, 1024, draw(new(seed, True{}, True{}, 50n)))
+    App.run(~Screen, ~App{view, tick}, "ouroboros", 1024, 1024, draw(new(seed, True{}, True{}, 0n)))
 
 # xorshift never leaves 0
 def sown(seed: U32) -> U32:

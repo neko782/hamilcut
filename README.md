@@ -30,6 +30,9 @@ bend stats.bend -o stats && ./stats           # compare with plain cycle followi
 The window shows the snake, the apple and the certificate as a faint line, with
 the way to the apple a little brighter.
 
+It starts at full speed: as many moves per frame as the computer manages, which
+is a whole game in seconds. Press down to slow it to something you can follow.
+
 | Key | |
 | --- | --- |
 | space | pause |

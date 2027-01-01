@@ -67,6 +67,10 @@ def scene(s: P.Player) -> Scene:
 
 # One cell
 # --------
+#
+# Every edge is at a multiple of 4. A picture is made of squares halved again and
+# again, so odd edges would take far more of them, and drawing is most of the
+# work at full speed.
 
 def on(b: Bool, x: Box, rest: List<&2, Box>) -> List<&2, Box>:
   match b:
@@ -95,8 +99,8 @@ def shade(+t: U32, +n: U32) -> U32:
 # eyes on the side away from the neck
 def eyes(+m: U32, rest: List<&2, Box>) -> List<&2, Box>:
   +wide = (has(m, 4) || has(m, 8))
-  +x = Bool.pick(U32, wide, 20, Bool.pick(U32, has(m, 1), 18, 38))
-  +y = Bool.pick(U32, wide, Bool.pick(U32, has(m, 4), 18, 38), 20)
+  +x = Bool.pick(U32, wide, 20, Bool.pick(U32, has(m, 1), 16, 40))
+  +y = Bool.pick(U32, wide, Bool.pick(U32, has(m, 4), 16, 40), 20)
   +dx = Bool.pick(U32, wide, 16, 0)
   +dy = Bool.pick(U32, wide, 0, 16)
   Box{x, y, (x + 8 : U32), (y + 8 : U32), 1053720}
@@ -115,7 +119,7 @@ def snake_boxes(here: Bool, +v: U32, +n: U32, rest: List<&2, Box>) -> List<&2, B
       +i = (v / 16 : U32)
       +c = shade((i - 1 : U32), U32.max(n, 1))
       face(U32.is_eq(i, 1), (v .&. 15 : U32),
-        Box{14, 10, 50, 54, c} <> Box{10, 14, 54, 50, c} <> stroke((v .&. 15 : U32), 12, 52, c, rest))
+        Box{12, 12, 52, 52, c} <> stroke((v .&. 15 : U32), 12, 52, c, rest))
     case False{}:
       rest
 
@@ -123,14 +127,14 @@ def snake_boxes(here: Bool, +v: U32, +n: U32, rest: List<&2, Box>) -> List<&2, B
 def line(show: Bool, +v: U32, color: U32, rest: List<&2, Box>) -> List<&2, Box>:
   match show:
     case True{}:
-      stroke(Bool.pick(U32, U32.is_eq(v, A.none()), 0, (v .&. 15 : U32)), 29, 35, color, rest)
+      stroke(Bool.pick(U32, U32.is_eq(v, A.none()), 0, (v .&. 15 : U32)), 28, 36, color, rest)
     case False{}:
       rest
 
 def apple_boxes(here: Bool, rest: List<&2, Box>) -> List<&2, Box>:
   match here:
     case True{}:
-      Box{32, 8, 36, 20, 9127187} <> Box{20, 16, 44, 52, 15680580} <> Box{14, 22, 50, 46, 15680580} <> rest
+      Box{32, 8, 36, 20, 9127187} <> Box{20, 16, 44, 52, 15680580} <> Box{12, 24, 52, 44, 15680580} <> rest
     case False{}:
       rest
 
