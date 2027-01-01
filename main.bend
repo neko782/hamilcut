@@ -86,12 +86,12 @@ def events(es: List<Event>, s: Show) -> Maybe<&2, Show>:
 def later(+due: Nat, +now: Nat, +delay: Nat) -> Nat:
   Nat.add(delay, Nat.max(due, Nat.sub(now, 200n)))
 
-# one move of the verified player, or word of its victory, once
+# one move of the verified player, or "Finish." in the console, once
 def move(+now: Nat, s: Show) -> IO(Maybe<Show>):
   match s:
     case Show{R.Run{P.Player{S.Won{snake}, plan, patience}, seed}, smart, loop, paused, delay, due, +moves, False{}}:
       do IO<Maybe<Show>>:
-        IO.print("won in " ++ U32.show(moves) ++ " moves")
+        IO.print("Finish. " ++ U32.show(moves) ++ " moves")
         return Some{Show{R.Run{P.Player{S.Won{snake}, plan, patience}, seed}, smart, loop, paused, delay, due, moves, True{}}}
     case Show{run, smart, loop, paused, delay, due, moves, True{}}:
       IO.pure(Maybe<Show>, Some{Show{run, smart, loop, paused, delay, due, moves, True{}}})
