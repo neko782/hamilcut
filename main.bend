@@ -1,8 +1,11 @@
 # Watch the verified player. Every move comes from run.bend's `tick`, the
 # function LAWS.bend's `the_game_wins` is about.
 #
-#   bend main.bend -o ouroboros && ./ouroboros [seed]
+#   bend main.bend -o ouroboros && ./ouroboros [--speed N] [seed]
 #
+# N is in moves a second, 0 for as fast as it goes, which is also the default.
+#
+#   1 .. 9  slow .. fast     0          as fast as it goes
 #   space   pause            up, down   faster, slower
 #   a       advisor on/off   c          certificate on/off
 #   r       new game         esc        quit
@@ -13,8 +16,8 @@ import ./player.bend as P
 import ./run.bend as R
 import ./view.bend as V
 
-# delay: milliseconds per move, 0 for as fast as it goes. due: when the next one is. over: the end of this
-# game was announced
+# delay: milliseconds per move, 0 for as fast as it goes. due: when the next one
+# is. over: the end of this game was announced
 type Show is Data:
   Show{run: R.Run, smart: Bool, loop: Bool, paused: Bool, delay: Nat, due: Nat, moves: U32, over: Bool}
 
@@ -28,6 +31,14 @@ def seed_of(r: R.Run) -> U32:
 
 # Keys
 # ----
+
+# the delay for a key from 1 to 9: 2 moves a second, then twice as many each time
+def digit(n: U32) -> Nat:
+  U32.to_nat(U32.shrn(500, U32.to_nat((n - 1 : U32))))
+
+def other(+code: U32, s: Show) -> Show:
+  Show{run, smart, loop, paused, +delay, due, moves, over} = s
+  Show{run, smart, loop, paused, Bool.pick(Nat, (49 <= code : U32) && (code <= 57 : U32), digit((code - 48 : U32)), delay), 0n, moves, over}
 
 def press(code: U32, s: Show) -> Maybe<&2, Show>:
   match code s:
@@ -45,8 +56,10 @@ def press(code: U32, s: Show) -> Maybe<&2, Show>:
       Some{Show{run, smart, loop, paused, Nat.div(delay, 2n), 0n, moves, over}}
     case 63233 Show{run, smart, loop, paused, delay, due, moves, over}:
       Some{Show{run, smart, loop, paused, Nat.min(800n, Nat.max(1n, Nat.mul(delay, 2n))), due, moves, over}}
-    case _ s2:
-      Some{s2}
+    case 48 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{Show{run, smart, loop, paused, 0n, 0n, moves, over}}
+    case code2 s2:
+      Some{other(code2, s2)}
 
 def event(e: Event, s: Show) -> Maybe<&2, Show>:
   match e:
@@ -68,9 +81,10 @@ def events(es: List<Event>, s: Show) -> Maybe<&2, Show>:
 # ----
 
 # When the next move is, after one that was due at `due`. Delays shorter than a
-# frame catch up, but not for time spent paused or held up.
+# frame, and moves that took long to think about, are caught up with, but only by
+# a fifth of a second, so not after a pause.
 def later(+due: Nat, +now: Nat, +delay: Nat) -> Nat:
-  Nat.add(delay, Nat.max(due, Nat.sub(now, 50n)))
+  Nat.add(delay, Nat.max(due, Nat.sub(now, 200n)))
 
 # one move of the verified player, or word of its victory, once
 def move(+now: Nat, s: Show) -> IO(Maybe<Show>):
@@ -190,21 +204,73 @@ def view(s: Screen) -> Screen & Image:
 # Starting
 # --------
 
-def play(+seed: U32) -> IO(Unit):
+def play(delay: Nat, +seed: U32) -> IO(Unit):
   do IO<Unit>:
     IO.print("seed " ++ U32.show(seed))
-    App.run(~Screen, ~App{view, tick}, "ouroboros", 1024, 1024, draw(new(seed, True{}, True{}, 0n)))
+    App.run(~Screen, ~App{view, tick}, "ouroboros", 1024, 1024, draw(new(seed, True{}, True{}, delay)))
 
 # xorshift never leaves 0
 def sown(seed: U32) -> U32:
   U32.max(1, seed)
 
+# milliseconds per move, for n moves a second.
+def delay_of(+n: U32) -> Nat:
+  Bool.pick(Nat, U32.is_eq(n, 0), 0n, U32.to_nat((1000 / U32.max(1, n) : U32)))
+
+def digits(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      True{}
+    case SCon{Chr{+x}, t}:
+      ((48 <= x : U32) && (x <= 57 : U32)) && digits(t)
+
+# U32.read takes any characters for digits
+def number(+s: String) -> Maybe<&2, U32>:
+  Bool.pick(Maybe<&2, U32>, digits(s), U32.read(s), None{})
+
+def usage() -> IO(Unit):
+  IO.print("usage: ouroboros [--speed N] [seed]\n  N: moves a second, 0 for as fast as it goes")
+
+def with_seed(seed: Maybe<&2, U32>, delay: Nat) -> IO(Unit):
+  match seed:
+    case Some{x}:
+      play(delay, sown(x))
+    case None{}:
+      usage()
+
+# what is left on the command line: nothing or a seed
+def start(args: List<String>, delay: Nat) -> IO(Unit):
+  match args:
+    case Nil{}:
+      IO.bind(U32, Unit, IO.try(U32, IO.random_u32()), seed => play(delay, sown(seed)))
+    case x <> Nil{}:
+      with_seed(number(x), delay)
+    case _:
+      usage()
+
+def with_speed(speed: Maybe<&2, U32>, args: List<String>) -> IO(Unit):
+  match speed:
+    case Some{n}:
+      start(args, delay_of(n))
+    case None{}:
+      usage()
+
+def from_args.if(speed: Bool, x: String, args: List<String>) -> IO(Unit):
+  match speed args:
+    case True{} n <> t:
+      with_speed(number(n), t)
+    case True{} Nil{}:
+      usage()
+    case False{} t:
+      start(x <> t, 0n)
+
+# the first argument is the program's name
 def from_args(args: List<String>) -> IO(Unit):
   match args:
-    case _ <> x <> _:
-      play(sown(Maybe.default(&2, U32, U32.read(x), 1)))
+    case _ <> +x <> t:
+      from_args.if(String.eq(x, "--speed"), x, t)
     case _:
-      IO.bind(U32, Unit, IO.try(U32, IO.random_u32()), seed => play(sown(seed)))
+      start(Nil{}, 0n)
 
 def main() -> IO(Unit):
   IO.bind(List<String>, Unit, IO.args(), from_args)

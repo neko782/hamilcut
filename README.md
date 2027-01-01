@@ -31,10 +31,18 @@ The window shows the snake, the apple and the certificate as a faint line, with
 the way to the apple a little brighter.
 
 It starts at full speed: as many moves per frame as the computer manages, which
-is a whole game in seconds. Press down to slow it to something you can follow.
+is a whole game in seconds. Set the speed in moves a second with `--speed`, or
+with the keys while it runs:
+
+```sh
+./ouroboros --speed 20        # 20 moves a second
+./ouroboros --speed 20 7      # the same, with seed 7
+```
 
 | Key | |
 | --- | --- |
+| 1 to 9 | set the speed: 2 moves a second at 1, and twice as many with each key |
+| 0 | full speed |
 | space | pause |
 | up / down | faster / slower |
 | a | advisor off and on; off is plain cycle following |
