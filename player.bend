@@ -1,0 +1,198 @@
+# The player. It owns a certificate: `plan`, the cells off the snake in an
+# order that closes the snake into a Hamiltonian cycle
+#   head -> plan -> tail tip -> ... -> neck -> head.
+# Every move comes from `step`, which takes advice from anyone but acts on a
+# piece of advice only after `certified` has checked the cycle it leads to.
+
+import Base
+import ./SPEC.bend as S
+
+# Advice: go to `to`, and hold `plan` as the certificate afterwards.
+type Hint is Data:
+  Hint{to: S.Cell, plan: List<&2, S.Cell>}
+
+# What the outside world supplies on one move: advice for the player, best
+# first, and where the next apple should go if this move eats.
+type Turn is Data:
+  Turn{hints: List<&2, Hint>, pick: S.Cell}
+
+# patience: how many more moves may follow advice before the next apple
+type Player is Data:
+  Player{game: S.Game, plan: List<&2, S.Cell>, patience: Nat}
+
+# The certificate checker
+# -----------------------
+
+# head, then xs, then end: each touches the one before
+def chain(xs: List<&2, S.Cell>, +head: S.Cell, end: S.Cell) -> Bool:
+  match xs:
+    case Nil{}:
+      S.touch(head, end)
+    case +x <> t:
+      S.touch(head, x) && chain(t, x, end)
+
+# the same without an end to reach
+def path(xs: List<&2, S.Cell>, +head: S.Cell) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case +x <> t:
+      S.touch(head, x) && path(t, x)
+
+def last(body: List<&2, S.Cell>, head: S.Cell) -> S.Cell:
+  match body:
+    case Nil{}:
+      head
+    case x <> t:
+      last(t, x)
+
+def all_on(+w: Nat, +h: Nat, xs: List<&2, S.Cell>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case x <> t:
+      S.on_board(w, h, x) && all_on(w, h, t)
+
+# c is on the snake or on the plan, once in total
+def once(+c: S.Cell, snake: List<&2, S.Cell>, plan: List<&2, S.Cell>) -> Bool:
+  Nat.is_eq(Nat.add(S.count(c, snake), S.count(c, plan)), 1n)
+
+# ... for columns 0 .. x-1 of row y
+def each.row(x: Nat, +y: Nat, +snake: List<&2, S.Cell>, +plan: List<&2, S.Cell>) -> Bool:
+  match x:
+    case 0n:
+      True{}
+    case 1n++p:
+      once(S.Cell{p, y}, snake, plan) && each.row(p, y, snake, plan)
+
+# ... for rows 0 .. y-1
+def each(y: Nat, +w: Nat, +snake: List<&2, S.Cell>, +plan: List<&2, S.Cell>) -> Bool:
+  match y:
+    case 0n:
+      True{}
+    case 1n++q:
+      each.row(w, q, snake, plan) && each(q, w, snake, plan)
+
+# snake and plan together are a Hamiltonian cycle of the w x h board
+def cert(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +plan: List<&2, S.Cell>) -> Bool:
+  path(body, head)
+    && (chain(plan, head, last(body, head))
+    && (each(h, w, head <> body, plan)
+    && (all_on(w, h, head <> body) && all_on(w, h, plan))))
+
+# Moving
+# ------
+
+# the plan after following it for one step: the first cell became the head,
+# and unless the snake grew, its tail tip joins at the end
+def advance(eats: Bool, t: List<&2, S.Cell>, tip: S.Cell) -> List<&2, S.Cell>:
+  match eats:
+    case True{}:
+      t
+    case False{}:
+      List.append(&2, S.Cell, t, [tip])
+
+# The next step along the certificate, always available.
+def follow(+head: S.Cell, body: List<&2, S.Cell>, +apple: S.Cell, plan: List<&2, S.Cell>) -> Hint:
+  match plan:
+    case Nil{}:
+      Hint{head, Nil{}}
+    case +x <> t:
+      Hint{x, advance(S.same(x, apple), t, last(body, head))}
+
+# how long the plan must be after moving to `to`
+def room(eats: Bool, plan: List<&2, S.Cell>) -> Nat:
+  match eats plan:
+    case True{} x <> t:
+      List.length(&2, S.Cell, t)
+    case _ p:
+      List.length(&2, S.Cell, p)
+
+# May we act on this hint? Only if it holds a certificate for the snake as it
+# will be after the move.
+def certified(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, plan: List<&2, S.Cell>, hint: Hint) -> Bool:
+  Hint{+to, +next} = hint
+  +eats = S.same(to, apple)
+  S.touch(head, to)
+    && (Nat.is_eq(List.length(&2, S.Cell, next), room(eats, plan))
+    && cert(w, h, to, S.kept(eats, head, body), next))
+
+def choose.if(hint: Hint, rest: Unit -> Hint, ok: Bool) -> Hint:
+  match ok:
+    case True{}:
+      hint
+    case False{}:
+      rest(Unit{})
+
+# the first certified hint, or else the next step along the certificate
+def choose(hints: List<&2, Hint>, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>) -> Hint:
+  match hints:
+    case Nil{}:
+      follow(head, body, apple, plan)
+    case +hint <> t:
+      choose.if(hint, u => choose(t, w, h, head, body, apple, plan),
+        certified(w, h, head, body, apple, plan, hint))
+
+# out of patience: ignore all advice
+def decide(patience: Nat, w: Nat, h: Nat, head: S.Cell, body: List<&2, S.Cell>, apple: S.Cell, plan: List<&2, S.Cell>, hints: List<&2, Hint>) -> Hint:
+  match patience:
+    case 0n:
+      follow(head, body, apple, plan)
+    case 1n+p:
+      choose(hints, w, h, head, body, apple, plan)
+
+# an apple restores all patience, any other move costs one
+def rested(eats: Bool, +k: Nat, patience: Nat) -> Nat:
+  match eats patience:
+    case True{} _:
+      k
+    case False{} 0n:
+      0n
+    case False{} 1n+p:
+      p
+
+def act(+w: Nat, +h: Nat, +k: Nat, pick: S.Cell, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, patience: Nat, hint: Hint) -> Player:
+  Hint{+to, next} = hint
+  Player{S.move(w, h, to, pick, S.Playing{head, body, apple}), next,
+    rested(S.same(to, apple), k, patience)}
+
+# One move of the verified player. This is the function the game runs.
+def step(+w: Nat, +h: Nat, +k: Nat, turn: Turn, s: Player) -> Player:
+  Turn{hints, pick} = turn
+  Player{game, plan, +patience} = s
+  match game:
+    case S.Playing{+head, +body, +apple}:
+      act(w, h, k, pick, head, body, apple, patience,
+        decide(patience, w, h, head, body, apple, plan, hints))
+    case S.Won{s}:
+      Player{S.Won{s}, plan, patience}
+    case S.Dead{}:
+      Player{S.Dead{}, plan, patience}
+
+def game(s: Player) -> S.Game:
+  Player{g, plan, patience} = s
+  g
+
+# Whole games
+# -----------
+
+# An opponent for n moves: shown the state, it answers with a turn and with
+# its strategy for the remaining moves. It can be random, adaptive, hostile or
+# have a memory: both the advice and the apples are entirely up to it.
+def World(n: Nat) -> Type:
+  match n:
+    case 0n:
+      Unit
+    case 1n+p:
+      Player -> (Turn & World(p))
+
+def play.turn(-p: Nat, answer: Turn & World(p), go: Turn -> World(p) -> Player) -> Player:
+  (turn, rest) = answer
+  go(turn, rest)
+
+def play(n: Nat, +w: Nat, +h: Nat, +k: Nat, world: World(n), +s: Player) -> Player:
+  match n:
+    case 0n:
+      s
+    case 1n++p:
+      play.turn(p, world(s), turn => rest => play(p, w, h, k, rest, step(w, h, k, turn, s)))

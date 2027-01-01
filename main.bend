@@ -1,0 +1,170 @@
+# Watch the verified player. Every move comes from run.bend's `tick`, the
+# function LAWS.bend's `the_game_wins` is about.
+#
+#   bend main.bend -o ouroboros && ./ouroboros [seed]
+#
+#   space   pause            up, down   faster, slower
+#   a       advisor on/off   c          certificate on/off
+#   r       new game         esc        quit
+
+import Base
+import ./SPEC.bend as S
+import ./player.bend as P
+import ./run.bend as R
+import ./view.bend as V
+
+# delay: milliseconds per move. due: when the next one is. over: the end of this
+# game was announced
+type Show is Data:
+  Show{run: R.Run, smart: Bool, loop: Bool, paused: Bool, delay: Nat, due: Nat, moves: U32, over: Bool}
+
+# 16 x 16 cells, and one lap of patience
+def new(+seed: U32, smart: Bool, loop: Bool, delay: Nat) -> Show:
+  Show{R.begin(14n, 7n, 256n, seed), smart, loop, False{}, delay, 0n, 0, False{}}
+
+def seed_of(r: R.Run) -> U32:
+  R.Run{player, seed} = r
+  seed
+
+# Keys
+# ----
+
+def press(code: U32, s: Show) -> Maybe<&2, Show>:
+  match code s:
+    case 27 _:
+      None{}
+    case 32 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{Show{run, smart, loop, Bool.not(paused), delay, due, moves, over}}
+    case 97 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{Show{run, Bool.not(smart), loop, paused, delay, due, moves, over}}
+    case 99 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{Show{run, smart, Bool.not(loop), paused, delay, due, moves, over}}
+    case 114 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{new(seed_of(run), smart, loop, delay)}
+    case 63232 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{Show{run, smart, loop, paused, Nat.max(1n, Nat.div(delay, 2n)), 0n, moves, over}}
+    case 63233 Show{run, smart, loop, paused, delay, due, moves, over}:
+      Some{Show{run, smart, loop, paused, Nat.min(800n, Nat.mul(delay, 2n)), due, moves, over}}
+    case _ s2:
+      Some{s2}
+
+def event(e: Event, s: Show) -> Maybe<&2, Show>:
+  match e:
+    case Key{code, True{}}:
+      press(code, s)
+    case Close{}:
+      None{}
+    case _:
+      Some{s}
+
+def events(es: List<Event>, s: Show) -> Maybe<&2, Show>:
+  match es:
+    case Nil{}:
+      Some{s}
+    case e <> t:
+      Maybe.bind(&2, Show, Show, event(e, s), s2 => events(t, s2))
+
+# Time
+# ----
+
+# one move of the verified player, or word of its victory, once
+def move(+now: Nat, s: Show) -> IO(Maybe<Show>):
+  match s:
+    case Show{R.Run{P.Player{S.Won{snake}, plan, patience}, seed}, smart, loop, paused, delay, due, +moves, False{}}:
+      do IO<Maybe<Show>>:
+        IO.print("won in " ++ U32.show(moves) ++ " moves")
+        return Some{Show{R.Run{P.Player{S.Won{snake}, plan, patience}, seed}, smart, loop, paused, delay, due, moves, True{}}}
+    case Show{run, smart, loop, paused, delay, due, moves, True{}}:
+      IO.pure(Maybe<Show>, Some{Show{run, smart, loop, paused, delay, due, moves, True{}}})
+    case Show{run, +smart, loop, paused, +delay, due, moves, over}:
+      IO.pure(Maybe<Show>, Some{Show{R.tick(16n, 16n, 256n, smart, run), smart, loop, paused, delay, Nat.add(now, delay), (moves + 1 : U32), over}})
+
+def move.if(ready: Bool, now: Nat, s: Show) -> IO(Maybe<Show>):
+  match ready:
+    case True{}:
+      move(now, s)
+    case False{}:
+      IO.pure(Maybe<Show>, Some{s})
+
+def frame(s: Maybe<&2, Show>, +now: Nat) -> IO(Maybe<Show>):
+  match s:
+    case None{}:
+      IO.pure(Maybe<Show>, None{})
+    case Some{Show{run, smart, loop, +paused, delay, +due, moves, over}}:
+      move.if(Bool.not(paused) && Nat.is_le(due, now), now, Show{run, smart, loop, paused, delay, due, moves, over})
+
+# The picture is kept and drawn again only after a move or a key: most frames
+# change nothing.
+type Screen is Data:
+  Screen{show: Show, image: Image}
+
+def player(r: R.Run) -> P.Player:
+  R.Run{p, seed} = r
+  p
+
+def picture(s: Show) -> Image:
+  Show{run, smart, loop, paused, delay, due, moves, over} = s
+  V.draw(player(run), loop)
+
+def draw(+s: Show) -> Screen:
+  Screen{s, picture(s)}
+
+def redraw(same: Bool, +s: Show, old: Image) -> Screen:
+  match same:
+    case True{}:
+      Screen{s, old}
+    case False{}:
+      draw(s)
+
+def count(s: Show) -> U32:
+  Show{run, smart, loop, paused, delay, due, moves, over} = s
+  moves
+
+def after(quiet: Bool, before: U32, old: Image, s: Maybe<Show>) -> IO(Maybe<Screen>):
+  match s:
+    case None{}:
+      IO.pure(Maybe<Screen>, None{})
+    case Some{+s2}:
+      do IO<Maybe<Screen>>:
+        IO.sleep(4)
+        return Some{redraw(quiet && U32.is_eq(before, count(s2)), s2, old)}
+
+def step(quiet: Bool, es: List<Event>, s: Screen) -> IO(Maybe<Screen>):
+  Screen{+show, image} = s
+  do IO<Maybe<Screen>>:
+    now : Nat <- IO.now()
+    next : Maybe<Show> <- frame(events(es, show), now)
+    after(quiet, count(show), image, next)
+
+def tick(es: List<Event>, s: Screen) -> IO(Maybe<Screen>):
+  match es:
+    case Nil{}:
+      step(True{}, Nil{}, s)
+    case e <> t:
+      step(False{}, e <> t, s)
+
+def view(s: Screen) -> Screen & Image:
+  Screen{show, +image} = s
+  (Screen{show, image}, image)
+
+# Starting
+# --------
+
+def play(+seed: U32) -> IO(Unit):
+  do IO<Unit>:
+    IO.print("seed " ++ U32.show(seed))
+    App.run(~Screen, ~App{view, tick}, "ouroboros", 1024, 1024, draw(new(seed, True{}, True{}, 50n)))
+
+# xorshift never leaves 0
+def sown(seed: U32) -> U32:
+  U32.max(1, seed)
+
+def from_args(args: List<String>) -> IO(Unit):
+  match args:
+    case _ <> x <> _:
+      play(sown(Maybe.default(&2, U32, U32.read(x), 1)))
+    case _:
+      IO.bind(U32, Unit, IO.try(U32, IO.random_u32()), seed => play(sown(seed)))
+
+def main() -> IO(Unit):
+  IO.bind(List<String>, Unit, IO.args(), from_args)
