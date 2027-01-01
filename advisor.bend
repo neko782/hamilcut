@@ -494,7 +494,7 @@ def advice(r: U32 & List<&2, U32>, +spare: Nat) -> List<&2, P.Hint>:
       Nil{}
     case Tuple{best, x <> +t}:
       +n = U32.to_nat(best)
-      hint(List.take(&2, U32, t, n), cells(List.take(&2, U32, join(List.drop(&2, U32, t, n), t), S.pred(spare))))
+      hint(List.take(&2, U32, t, n), cells(List.take(&2, U32, join(List.drop(&2, U32, t, n), t), P.pred(spare))))
 
 def spot(+cycle: List<&2, U32>, +tail: List<&2, U32>, +spare: Nat, +apple: U32, +least: U32) -> Spot:
   Spot{cycle, tail, U32.from_nat(spare), settled(List.drop(&2, U32, cycle, 1n+spare), tail, 1, 1), find(cycle, apple, 0), least}

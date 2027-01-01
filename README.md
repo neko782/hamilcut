@@ -52,30 +52,28 @@ with the keys while it runs:
 
 ## What is proven
 
-The claims are in [LAWS.bend](LAWS.bend), about the rules in
-[SPEC.bend](SPEC.bend). Those two files are what you need to read and agree
-with. `w` and `h` are the board's sides, and `k` is the patience: how many moves
-may follow advice before the snake must head for the apple.
+The two claims are in [LAWS.bend](LAWS.bend), about the rules in
+[SPEC.bend](SPEC.bend). Those two files are all you need to read and agree with.
+`LAWS.bend` plays the game itself, by the rules, and only asks the player's code
+which cell to go to, so nothing in that code can bend the rules. Both laws hold
+on every board with at least 2 columns and an even number of rows (2, 4, 6, ..).
 
-- **`always_wins`**: on every board with at least 2 columns and an even number
-  of rows (2, 4, 6, ..), after `(w*h - 1) * (k + w*h)` moves or more, the game
-  is won and the snake covers every cell. This holds for every `k`, and for
-  every opponent that picks both the advice and the apples, even one that reacts
-  to the state of the game.
-- **`the_game_wins`**: the same for the program itself. Calling `tick` in
-  `run.bend`, as the window and the benchmark do, wins from every seed.
-- **`start_sound`**, **`step_sound`**: the certificate holds at the start and
-  after every step.
-- **`step_survives`**: no step dies.
-- **`apple_in_time`**: from any sound state, the snake grows or wins within
-  `k + w*h` moves.
-- **`spawn_is_free_choice`**, **`spawn_is_legal`**: apples may appear on any
-  free cell, and never anywhere else.
+- **`always_wins`**: the player wins, whatever advice it gets and wherever the
+  apples appear, and the snake ends up covering every cell. It takes at most
+  `(w*h - 1) * (k + w*h)` moves, where `w` and `h` are the board's sides and `k`
+  is the patience: how many moves may follow advice before the snake must head
+  for the apple.
+- **`program_plays`**: the program plays such a game. Whatever the seed, its
+  game after any number of calls to `tick` in `run.bend` is a game by the rules
+  with that many turns, so it is won in the end too.
 
-Everything about steps, apples and spawns holds on any board size, given a sound
-state. Only the opening needs an even number of rows. A board with an odd number of rows and an even
-number of columns is the same board turned on its side. A board with both sides
-odd has no Hamiltonian cycle, so this method cannot cover it.
+That the snake never dies follows: a dead game stays dead, so it could not be
+won later. The steps on the way there, such as that every move keeps the
+certificate, are in `PROOF.bend`.
+
+Only the opening needs an even number of rows. A board with an odd number of
+rows and an even number of columns is the same board turned on its side. A board
+with both sides odd has no Hamiltonian cycle, so this method cannot cover it.
 
 No `@unsafe`, `def f?` or axiom is used anywhere.
 

@@ -110,8 +110,18 @@ def player(r: R.Run) -> P.Player:
   R.Run{p, seed} = r
   p
 
+# cells the snake covers; 0 once dead
+def size(g: S.Game) -> Nat:
+  match g:
+    case S.Playing{head, body, apple}:
+      1n+List.length(&2, S.Cell, body)
+    case S.Won{s}:
+      List.length(&2, S.Cell, s)
+    case S.Dead{}:
+      0n
+
 def length(r: R.Run) -> Nat:
-  S.size(R.game(r))
+  size(R.game(r))
 
 def since_next(same: Bool, n: U32) -> U32:
   match same:

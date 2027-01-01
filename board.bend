@@ -43,7 +43,7 @@ def corner() -> S.Cell:
   S.Cell{0n, 0n}
 
 def zigzag(+v: Nat, +r: Nat) -> List<&2, S.Cell>:
-  down(S.pred(Nat.double(r)), sweep(r, v))
+  down(P.pred(Nat.double(r)), sweep(r, v))
 
 # the opening on a (2+a) x (2+2b) board; pick places the first apple
 def width(a: Nat) -> Nat:
@@ -52,6 +52,9 @@ def width(a: Nat) -> Nat:
 def height(b: Nat) -> Nat:
   Nat.double(1n+b)
 
+# what the player remembers at first
+def mind(+a: Nat, +b: Nat, k: Nat) -> P.Mind:
+  P.Mind{P.Cycle{zigzag(1n+a, 1n+b)}, k}
+
 def start(+a: Nat, +b: Nat, k: Nat, +pick: S.Cell) -> P.Player:
-  P.Player{S.serve(corner(), Nil{}, S.spawn(width(a), height(b), pick, [corner()])),
-    P.Cycle{zigzag(1n+a, 1n+b)}, k}
+  P.Player{S.start(width(a), height(b), pick), P.Cycle{zigzag(1n+a, 1n+b)}, k}

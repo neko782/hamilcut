@@ -235,13 +235,6 @@ def same_refl(c: S.Cell) -> S.T(S.same(c, c)):
     case S.Cell{+x, +y}:
       and_i(Nat.is_eq(x, x), Nat.is_eq(y, y), eq_refl(x), eq_refl(y))
 
-def same_sound(a: S.Cell, b: S.Cell, +w: S.T(S.same(a, b))) -> {a == b : S.Cell}:
-  match a b:
-    case S.Cell{+ax, +ay} S.Cell{+bx, +by}:
-      %eq_sound(ax, bx, and_l(Nat.is_eq(ax, bx), Nat.is_eq(ay, by), w)) : {S.Cell{ax, ay} == S.Cell{_, by} : S.Cell}
-      %eq_sound(ay, by, and_r(Nat.is_eq(ax, bx), Nat.is_eq(ay, by), w)) : {S.Cell{ax, ay} == S.Cell{ax, _} : S.Cell}
-      {==}
-
 def near_sym(+a: Nat, +b: Nat) -> {S.near(a, b) == S.near(b, a) : Bool}:
   %eq_sym(a, 1n+b) : {Nat.is_eq(1n+a, b) || Nat.is_eq(a, 1n+b) == _ || Nat.is_eq(b, 1n+a) : Bool}
   %eq_sym(1n+a, b) : {Nat.is_eq(1n+a, b) || Nat.is_eq(a, 1n+b) == Nat.is_eq(a, 1n+b) || _ : Bool}
@@ -263,7 +256,7 @@ def touch_sym(+a: S.Cell, +b: S.Cell, w: S.T(S.touch(a, b))) -> S.T(S.touch(b, a
 # Counting
 # --------
 
-def bump_swap(a: Bool, b: Bool, -n: Nat) -> {S.bump(a, S.bump(b, n)) == S.bump(b, S.bump(a, n)) : Nat}:
+def bump_swap(a: Bool, b: Bool, -n: Nat) -> {P.bump(a, P.bump(b, n)) == P.bump(b, P.bump(a, n)) : Nat}:
   match a b:
     case True{} True{}:
       {==}
@@ -276,23 +269,23 @@ def bump_swap(a: Bool, b: Bool, -n: Nat) -> {S.bump(a, S.bump(b, n)) == S.bump(b
 
 # the snake with its tail tip is the snake without it, plus the tip
 def count_front(+c: S.Cell, body: List<&2, S.Cell>, +head: S.Cell)
-  -> {S.count(c, head <> body) == S.bump(S.same(P.last(body, head), c), S.count(c, S.front(body, head))) : Nat}:
+  -> {P.count(c, head <> body) == P.bump(S.same(P.last(body, head), c), P.count(c, S.front(body, head))) : Nat}:
   match body:
     case Nil{}:
       {==}
     case +x <> +t:
-      %bump_swap(S.same(head, c), S.same(P.last(t, x), c), S.count(c, S.front(t, x))) : {S.count(c, head <> x <> t) == _ : Nat}
-      %count_front(c, t, x) : {S.count(c, head <> x <> t) == S.bump(S.same(head, c), _) : Nat}
+      %bump_swap(S.same(head, c), S.same(P.last(t, x), c), P.count(c, S.front(t, x))) : {P.count(c, head <> x <> t) == _ : Nat}
+      %count_front(c, t, x) : {P.count(c, head <> x <> t) == P.bump(S.same(head, c), _) : Nat}
       {==}
 
 def count_snoc(+c: S.Cell, xs: List<&2, S.Cell>, +tip: S.Cell)
-  -> {S.bump(S.same(tip, c), S.count(c, xs)) == S.count(c, List.append(&2, S.Cell, xs, [tip])) : Nat}:
+  -> {P.bump(S.same(tip, c), P.count(c, xs)) == P.count(c, List.append(&2, S.Cell, xs, [tip])) : Nat}:
   match xs:
     case Nil{}:
       {==}
     case +x <> +t:
-      %count_snoc(c, t, tip) : {S.bump(S.same(tip, c), S.bump(S.same(x, c), S.count(c, t))) == S.bump(S.same(x, c), _) : Nat}
-      bump_swap(S.same(tip, c), S.same(x, c), S.count(c, t))
+      %count_snoc(c, t, tip) : {P.bump(S.same(tip, c), P.bump(S.same(x, c), P.count(c, t))) == P.bump(S.same(x, c), _) : Nat}
+      bump_swap(S.same(tip, c), S.same(x, c), P.count(c, t))
 
 def len_snoc(xs: List<&2, S.Cell>, -tip: S.Cell)
   -> {1n+List.length(&2, S.Cell, xs) == List.length(&2, S.Cell, List.append(&2, S.Cell, xs, [tip])) : Nat}:
@@ -305,7 +298,7 @@ def len_snoc(xs: List<&2, S.Cell>, -tip: S.Cell)
 
 # moving a count from one addend to the other
 def trade(a: Bool, b: Bool, +f: Nat, r: Nat)
-  -> {Nat.add(S.bump(b, f), S.bump(a, r)) == Nat.add(S.bump(a, f), S.bump(b, r)) : Nat}:
+  -> {Nat.add(P.bump(b, f), P.bump(a, r)) == Nat.add(P.bump(a, f), P.bump(b, r)) : Nat}:
   match a b:
     case True{} True{}:
       {==}
@@ -318,10 +311,46 @@ def trade(a: Bool, b: Bool, +f: Nat, r: Nat)
     case False{} False{}:
       {==}
 
+def is_zero(n: Nat) -> Bool:
+  match n:
+    case 0n:
+      True{}
+    case 1n+p:
+      False{}
+
 # a count that starts at zero, read off `once`
-def zero_add(a: Nat, -b: Nat, +z: S.T(S.is_zero(a)), w: S.T(Nat.is_eq(Nat.add(a, b), 1n))) -> S.T(Nat.is_eq(b, 1n)):
+def zero_add(a: Nat, -b: Nat, +z: S.T(is_zero(a)), w: S.T(Nat.is_eq(Nat.add(a, b), 1n))) -> S.T(Nat.is_eq(b, 1n)):
   match a:
     case 0n:
       w
     case 1n+p:
       Empty.absurd(S.T(Nat.is_eq(b, 1n)), z)
+
+def zero_cons(b: Bool, -n: Nat, -r: Bool, a: S.T(Bool.not(b) && r), f: S.T(r) -> S.T(is_zero(n))) -> S.T(is_zero(P.bump(b, n))):
+  match b:
+    case True{}:
+      a
+    case False{}:
+      f(a)
+
+# absent means counted zero times
+def absent_zero(+c: S.Cell, xs: List<&2, S.Cell>, a: S.T(S.absent(c, xs))) -> S.T(is_zero(P.count(c, xs))):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case +x <> +t:
+      zero_cons(S.same(x, c), P.count(c, t), S.absent(c, t), a, r => absent_zero(c, t, r))
+
+def absent_cons(b: Bool, -n: Nat, -r: Bool, z: S.T(is_zero(P.bump(b, n))), f: S.T(is_zero(n)) -> S.T(r)) -> S.T(Bool.not(b) && r):
+  match b:
+    case True{}:
+      z
+    case False{}:
+      f(z)
+
+def zero_absent(+c: S.Cell, xs: List<&2, S.Cell>, z: S.T(is_zero(P.count(c, xs)))) -> S.T(S.absent(c, xs)):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case +x <> +t:
+      absent_cons(S.same(x, c), P.count(c, t), S.absent(c, t), z, r => zero_absent(c, t, r))

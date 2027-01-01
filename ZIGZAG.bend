@@ -208,29 +208,29 @@ def apart_x(+ax: Nat, +x: Nat, +ay: Nat, +y: Nat, d: S.T(differs(ax, x))) -> {Fa
 
 # sweeping right visits the same cells as sweeping left
 def left_cons(v: Nat, +c: S.Cell, +y: Nat, +a: S.Cell, +rest: List<&2, S.Cell>)
-  -> {S.bump(S.same(a, c), S.count(c, B.left(v, y, rest))) == S.count(c, B.left(v, y, a <> rest)) : Nat}:
+  -> {P.bump(S.same(a, c), P.count(c, B.left(v, y, rest))) == P.count(c, B.left(v, y, a <> rest)) : Nat}:
   match v:
     case 0n:
       {==}
     case 1n++p:
-      %left_cons(p, c, y, a, rest) : {S.bump(S.same(a, c), S.bump(S.same(S.Cell{1n+p, y}, c), S.count(c, B.left(p, y, rest)))) == S.bump(S.same(S.Cell{1n+p, y}, c), _) : Nat}
-      K.bump_swap(S.same(a, c), S.same(S.Cell{1n+p, y}, c), S.count(c, B.left(p, y, rest)))
+      %left_cons(p, c, y, a, rest) : {P.bump(S.same(a, c), P.bump(S.same(S.Cell{1n+p, y}, c), P.count(c, B.left(p, y, rest)))) == P.bump(S.same(S.Cell{1n+p, y}, c), _) : Nat}
+      K.bump_swap(S.same(a, c), S.same(S.Cell{1n+p, y}, c), P.count(c, B.left(p, y, rest)))
 
-def right_left(v: Nat, +c: S.Cell, +y: Nat, +rest: List<&2, S.Cell>) -> {S.count(c, B.left(v, y, rest)) == S.count(c, B.right(v, y, rest)) : Nat}:
+def right_left(v: Nat, +c: S.Cell, +y: Nat, +rest: List<&2, S.Cell>) -> {P.count(c, B.left(v, y, rest)) == P.count(c, B.right(v, y, rest)) : Nat}:
   match v:
     case 0n:
       {==}
     case 1n++p:
-      %right_left(p, c, y, S.Cell{1n+p, y} <> rest) : {S.count(c, B.left(1n+p, y, rest)) == _ : Nat}
+      %right_left(p, c, y, S.Cell{1n+p, y} <> rest) : {P.count(c, B.left(1n+p, y, rest)) == _ : Nat}
       left_cons(p, c, y, S.Cell{1n+p, y}, rest)
 
 def left_miss_y(v: Nat, +x: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>, +d: S.T(differs(yy, y)))
-  -> {S.count(S.Cell{x, y}, rest) == S.count(S.Cell{x, y}, B.left(v, yy, rest)) : Nat}:
+  -> {P.count(S.Cell{x, y}, rest) == P.count(S.Cell{x, y}, B.left(v, yy, rest)) : Nat}:
   match v:
     case 0n:
       {==}
     case 1n++p:
-      %apart_y(1n+p, x, yy, y, d) : {S.count(S.Cell{x, y}, rest) == S.bump(_, S.count(S.Cell{x, y}, B.left(p, yy, rest))) : Nat}
+      %apart_y(1n+p, x, yy, y, d) : {P.count(S.Cell{x, y}, rest) == P.bump(_, P.count(S.Cell{x, y}, B.left(p, yy, rest))) : Nat}
       left_miss_y(p, x, y, yy, rest, d)
 
 def gt_differs(x: Nat, p: Nat, l: S.T(Nat.is_lt(x, p))) -> S.T(differs(p, x)):
@@ -253,16 +253,16 @@ def lt_differs(p: Nat, x: Nat, l: S.T(Nat.is_le(1n+p, x))) -> S.T(differs(p, x))
 
 # a column past the end of the stretch
 def left_miss_x(v: Nat, +x: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>, +l: S.T(Nat.is_le(v, x)))
-  -> {S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.left(v, yy, rest)) : Nat}:
+  -> {P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.left(v, yy, rest)) : Nat}:
   match v:
     case 0n:
       {==}
     case 1n++p:
-      %apart_x(1n+p, 1n+x, yy, y, lt_differs(p, x, l)) : {S.count(S.Cell{1n+x, y}, rest) == S.bump(_, S.count(S.Cell{1n+x, y}, B.left(p, yy, rest))) : Nat}
+      %apart_x(1n+p, 1n+x, yy, y, lt_differs(p, x, l)) : {P.count(S.Cell{1n+x, y}, rest) == P.bump(_, P.count(S.Cell{1n+x, y}, B.left(p, yy, rest))) : Nat}
       left_miss_x(p, x, y, yy, rest, K.le_down(p, x, l))
 
 # column 0 is not swept
-def left_miss_0(v: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>) -> {S.count(S.Cell{0n, y}, rest) == S.count(S.Cell{0n, y}, B.left(v, yy, rest)) : Nat}:
+def left_miss_0(v: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>) -> {P.count(S.Cell{0n, y}, rest) == P.count(S.Cell{0n, y}, B.left(v, yy, rest)) : Nat}:
   match v:
     case 0n:
       {==}
@@ -270,43 +270,43 @@ def left_miss_0(v: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>) -> {S.count(
       left_miss_0(p, y, yy, rest)
 
 def left_hit.pick(+x: Nat, +p: Nat, +y: Nat, +rest: List<&2, S.Cell>, o: Or({x == p : Nat}, S.T(Nat.is_lt(x, p))),
-  ih: S.T(Nat.is_lt(x, p)) -> {1n+S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.left(p, y, rest)) : Nat})
-  -> {1n+S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.left(1n+p, y, rest)) : Nat}:
+  ih: S.T(Nat.is_lt(x, p)) -> {1n+P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.left(p, y, rest)) : Nat})
+  -> {1n+P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.left(1n+p, y, rest)) : Nat}:
   match o:
     case Inl{+e}:
-      %e : {1n+S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.left(1n+_, y, rest)) : Nat}
-      %K.yes(S.same(S.Cell{1n+x, y}, S.Cell{1n+x, y}), K.same_refl(S.Cell{1n+x, y})) : {1n+S.count(S.Cell{1n+x, y}, rest) == S.bump(_, S.count(S.Cell{1n+x, y}, B.left(x, y, rest))) : Nat}
-      %left_miss_x(x, x, y, y, rest, K.le_refl(x)) : {1n+S.count(S.Cell{1n+x, y}, rest) == 1n+_ : Nat}
+      %e : {1n+P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.left(1n+_, y, rest)) : Nat}
+      %K.yes(S.same(S.Cell{1n+x, y}, S.Cell{1n+x, y}), K.same_refl(S.Cell{1n+x, y})) : {1n+P.count(S.Cell{1n+x, y}, rest) == P.bump(_, P.count(S.Cell{1n+x, y}, B.left(x, y, rest))) : Nat}
+      %left_miss_x(x, x, y, y, rest, K.le_refl(x)) : {1n+P.count(S.Cell{1n+x, y}, rest) == 1n+_ : Nat}
       {==}
     case Inr{+u}:
-      %apart_x(1n+p, 1n+x, y, y, gt_differs(x, p, u)) : {1n+S.count(S.Cell{1n+x, y}, rest) == S.bump(_, S.count(S.Cell{1n+x, y}, B.left(p, y, rest))) : Nat}
+      %apart_x(1n+p, 1n+x, y, y, gt_differs(x, p, u)) : {1n+P.count(S.Cell{1n+x, y}, rest) == P.bump(_, P.count(S.Cell{1n+x, y}, B.left(p, y, rest))) : Nat}
       ih(u)
 
 def left_hit(v: Nat, +x: Nat, +y: Nat, +rest: List<&2, S.Cell>, l: S.T(Nat.is_lt(x, v)))
-  -> {1n+S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.left(v, y, rest)) : Nat}:
+  -> {1n+P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.left(v, y, rest)) : Nat}:
   match v:
     case 0n:
-      Empty.absurd({1n+S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, rest) : Nat}, K.not_lt_zero(x, l))
+      Empty.absurd({1n+P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, rest) : Nat}, K.not_lt_zero(x, l))
     case 1n++p:
       left_hit.pick(x, p, y, rest, K.lt_split(x, p, l), u => left_hit(p, x, y, rest, u))
 
 # the same four facts about `right`
 def right_miss_y(+v: Nat, +x: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>, d: S.T(differs(yy, y)))
-  -> {S.count(S.Cell{x, y}, rest) == S.count(S.Cell{x, y}, B.right(v, yy, rest)) : Nat}:
-  %right_left(v, S.Cell{x, y}, yy, rest) : {S.count(S.Cell{x, y}, rest) == _ : Nat}
+  -> {P.count(S.Cell{x, y}, rest) == P.count(S.Cell{x, y}, B.right(v, yy, rest)) : Nat}:
+  %right_left(v, S.Cell{x, y}, yy, rest) : {P.count(S.Cell{x, y}, rest) == _ : Nat}
   left_miss_y(v, x, y, yy, rest, d)
 
-def right_miss_0(+v: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>) -> {S.count(S.Cell{0n, y}, rest) == S.count(S.Cell{0n, y}, B.right(v, yy, rest)) : Nat}:
-  %right_left(v, S.Cell{0n, y}, yy, rest) : {S.count(S.Cell{0n, y}, rest) == _ : Nat}
+def right_miss_0(+v: Nat, +y: Nat, +yy: Nat, +rest: List<&2, S.Cell>) -> {P.count(S.Cell{0n, y}, rest) == P.count(S.Cell{0n, y}, B.right(v, yy, rest)) : Nat}:
+  %right_left(v, S.Cell{0n, y}, yy, rest) : {P.count(S.Cell{0n, y}, rest) == _ : Nat}
   left_miss_0(v, y, yy, rest)
 
 def right_hit(+v: Nat, +x: Nat, +y: Nat, +rest: List<&2, S.Cell>, l: S.T(Nat.is_lt(x, v)))
-  -> {1n+S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.right(v, y, rest)) : Nat}:
-  %right_left(v, S.Cell{1n+x, y}, y, rest) : {1n+S.count(S.Cell{1n+x, y}, rest) == _ : Nat}
+  -> {1n+P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.right(v, y, rest)) : Nat}:
+  %right_left(v, S.Cell{1n+x, y}, y, rest) : {1n+P.count(S.Cell{1n+x, y}, rest) == _ : Nat}
   left_hit(v, x, y, rest, l)
 
 # rows at or past 2r are not swept
-def sweep_past(r: Nat, +v: Nat, +x: Nat, +y: Nat, +l: S.T(Nat.is_le(Nat.double(r), y))) -> {0n == S.count(S.Cell{x, y}, B.sweep(r, v)) : Nat}:
+def sweep_past(r: Nat, +v: Nat, +x: Nat, +y: Nat, +l: S.T(Nat.is_le(Nat.double(r), y))) -> {0n == P.count(S.Cell{x, y}, B.sweep(r, v)) : Nat}:
   match r:
     case 0n:
       {==}
@@ -316,7 +316,7 @@ def sweep_past(r: Nat, +v: Nat, +x: Nat, +y: Nat, +l: S.T(Nat.is_le(Nat.double(r
       %left_miss_y(v, x, y, Nat.double(q), B.sweep(q, v), lt_differs(Nat.double(q), y, l1)) : {0n == _ : Nat}
       sweep_past(q, v, x, y, K.le_down(Nat.double(q), y, l1))
 
-def sweep_miss_0(r: Nat, +v: Nat, +y: Nat) -> {0n == S.count(S.Cell{0n, y}, B.sweep(r, v)) : Nat}:
+def sweep_miss_0(r: Nat, +v: Nat, +y: Nat) -> {0n == P.count(S.Cell{0n, y}, B.sweep(r, v)) : Nat}:
   match r:
     case 0n:
       {==}
@@ -327,11 +327,11 @@ def sweep_miss_0(r: Nat, +v: Nat, +y: Nat) -> {0n == S.count(S.Cell{0n, y}, B.sw
 
 # y is the lower row of the pair, or above the pair
 def sweep_low(+q: Nat, +v: Nat, +x: Nat, +y: Nat, +lx: S.T(Nat.is_lt(x, v)), +u: S.T(Nat.is_lt(y, 1n+Nat.double(q))), o: Or({y == Nat.double(q) : Nat}, S.T(Nat.is_lt(y, Nat.double(q)))),
-  ih: S.T(Nat.is_lt(y, Nat.double(q))) -> {1n == S.count(S.Cell{1n+x, y}, B.sweep(q, v)) : Nat}) -> {1n == S.count(S.Cell{1n+x, y}, B.sweep(1n+q, v)) : Nat}:
+  ih: S.T(Nat.is_lt(y, Nat.double(q))) -> {1n == P.count(S.Cell{1n+x, y}, B.sweep(q, v)) : Nat}) -> {1n == P.count(S.Cell{1n+x, y}, B.sweep(1n+q, v)) : Nat}:
   match o:
     case Inl{+e}:
       %right_miss_y(v, 1n+x, y, 1n+Nat.double(q), B.left(v, Nat.double(q), B.sweep(q, v)), gt_differs(y, 1n+Nat.double(q), u)) : {1n == _ : Nat}
-      %e : {1n == S.count(S.Cell{1n+x, y}, B.left(v, _, B.sweep(q, v))) : Nat}
+      %e : {1n == P.count(S.Cell{1n+x, y}, B.left(v, _, B.sweep(q, v))) : Nat}
       %left_hit(v, x, y, B.sweep(q, v), lx) : {1n == _ : Nat}
       %sweep_past(q, v, 1n+x, y, K.le_eq(y, Nat.double(q), e)) : {1n == 1n+_ : Nat}
       {==}
@@ -341,11 +341,11 @@ def sweep_low(+q: Nat, +v: Nat, +x: Nat, +y: Nat, +lx: S.T(Nat.is_lt(x, v)), +u:
       ih(l)
 
 def sweep_pair(+q: Nat, +v: Nat, +x: Nat, +y: Nat, +lx: S.T(Nat.is_lt(x, v)), o: Or({y == 1n+Nat.double(q) : Nat}, S.T(Nat.is_lt(y, 1n+Nat.double(q)))),
-  ih: S.T(Nat.is_lt(y, Nat.double(q))) -> {1n == S.count(S.Cell{1n+x, y}, B.sweep(q, v)) : Nat}) -> {1n == S.count(S.Cell{1n+x, y}, B.sweep(1n+q, v)) : Nat}:
+  ih: S.T(Nat.is_lt(y, Nat.double(q))) -> {1n == P.count(S.Cell{1n+x, y}, B.sweep(q, v)) : Nat}) -> {1n == P.count(S.Cell{1n+x, y}, B.sweep(1n+q, v)) : Nat}:
   match o:
     case Inl{+e}:
       +l = K.le_eq(y, 1n+Nat.double(q), e)
-      %e : {1n == S.count(S.Cell{1n+x, y}, B.right(v, _, B.left(v, Nat.double(q), B.sweep(q, v)))) : Nat}
+      %e : {1n == P.count(S.Cell{1n+x, y}, B.right(v, _, B.left(v, Nat.double(q), B.sweep(q, v)))) : Nat}
       %right_hit(v, x, y, B.left(v, Nat.double(q), B.sweep(q, v)), lx) : {1n == _ : Nat}
       %left_miss_y(v, 1n+x, y, Nat.double(q), B.sweep(q, v), lt_differs(Nat.double(q), y, l)) : {1n == 1n+_ : Nat}
       %sweep_past(q, v, 1n+x, y, K.le_down(Nat.double(q), y, l)) : {1n == 1n+_ : Nat}
@@ -353,54 +353,54 @@ def sweep_pair(+q: Nat, +v: Nat, +x: Nat, +y: Nat, +lx: S.T(Nat.is_lt(x, v)), o:
     case Inr{+u}:
       sweep_low(q, v, x, y, lx, u, K.lt_split(y, Nat.double(q), u), ih)
 
-def sweep_hit(r: Nat, +v: Nat, +x: Nat, +y: Nat, +lx: S.T(Nat.is_lt(x, v)), ly: S.T(Nat.is_lt(y, Nat.double(r)))) -> {1n == S.count(S.Cell{1n+x, y}, B.sweep(r, v)) : Nat}:
+def sweep_hit(r: Nat, +v: Nat, +x: Nat, +y: Nat, +lx: S.T(Nat.is_lt(x, v)), ly: S.T(Nat.is_lt(y, Nat.double(r)))) -> {1n == P.count(S.Cell{1n+x, y}, B.sweep(r, v)) : Nat}:
   match r:
     case 0n:
       Empty.absurd({1n == 0n : Nat}, K.not_lt_zero(y, ly))
     case 1n++q:
       sweep_pair(q, v, x, y, lx, K.lt_split(y, 1n+Nat.double(q), ly), u => sweep_hit(q, v, x, y, lx, u))
 
-def down_miss_x(n: Nat, +x: Nat, +y: Nat, +rest: List<&2, S.Cell>) -> {S.count(S.Cell{1n+x, y}, rest) == S.count(S.Cell{1n+x, y}, B.down(n, rest)) : Nat}:
+def down_miss_x(n: Nat, +x: Nat, +y: Nat, +rest: List<&2, S.Cell>) -> {P.count(S.Cell{1n+x, y}, rest) == P.count(S.Cell{1n+x, y}, B.down(n, rest)) : Nat}:
   match n:
     case 0n:
       {==}
     case 1n++p:
       down_miss_x(p, x, y, S.Cell{0n, 1n+p} <> rest)
 
-def down_miss_0(n: Nat, +rest: List<&2, S.Cell>) -> {S.count(B.corner(), rest) == S.count(B.corner(), B.down(n, rest)) : Nat}:
+def down_miss_0(n: Nat, +rest: List<&2, S.Cell>) -> {P.count(B.corner(), rest) == P.count(B.corner(), B.down(n, rest)) : Nat}:
   match n:
     case 0n:
       {==}
     case 1n++p:
       down_miss_0(p, S.Cell{0n, 1n+p} <> rest)
 
-def down_past(n: Nat, +y: Nat, +rest: List<&2, S.Cell>, +l: S.T(Nat.is_le(n, y))) -> {S.count(S.Cell{0n, 1n+y}, rest) == S.count(S.Cell{0n, 1n+y}, B.down(n, rest)) : Nat}:
+def down_past(n: Nat, +y: Nat, +rest: List<&2, S.Cell>, +l: S.T(Nat.is_le(n, y))) -> {P.count(S.Cell{0n, 1n+y}, rest) == P.count(S.Cell{0n, 1n+y}, B.down(n, rest)) : Nat}:
   match n:
     case 0n:
       {==}
     case 1n++p:
-      %down_past(p, y, S.Cell{0n, 1n+p} <> rest, K.le_down(p, y, l)) : {S.count(S.Cell{0n, 1n+y}, rest) == _ : Nat}
-      %apart_y(0n, 0n, 1n+p, 1n+y, lt_differs(p, y, l)) : {S.count(S.Cell{0n, 1n+y}, rest) == S.bump(_, S.count(S.Cell{0n, 1n+y}, rest)) : Nat}
+      %down_past(p, y, S.Cell{0n, 1n+p} <> rest, K.le_down(p, y, l)) : {P.count(S.Cell{0n, 1n+y}, rest) == _ : Nat}
+      %apart_y(0n, 0n, 1n+p, 1n+y, lt_differs(p, y, l)) : {P.count(S.Cell{0n, 1n+y}, rest) == P.bump(_, P.count(S.Cell{0n, 1n+y}, rest)) : Nat}
       {==}
 
 def down_hit.pick(+p: Nat, +y: Nat, +rest: List<&2, S.Cell>, o: Or({y == p : Nat}, S.T(Nat.is_lt(y, p))),
-  ih: S.T(Nat.is_lt(y, p)) -> {1n+S.count(S.Cell{0n, 1n+y}, S.Cell{0n, 1n+p} <> rest) == S.count(S.Cell{0n, 1n+y}, B.down(p, S.Cell{0n, 1n+p} <> rest)) : Nat})
-  -> {1n+S.count(S.Cell{0n, 1n+y}, rest) == S.count(S.Cell{0n, 1n+y}, B.down(1n+p, rest)) : Nat}:
+  ih: S.T(Nat.is_lt(y, p)) -> {1n+P.count(S.Cell{0n, 1n+y}, S.Cell{0n, 1n+p} <> rest) == P.count(S.Cell{0n, 1n+y}, B.down(p, S.Cell{0n, 1n+p} <> rest)) : Nat})
+  -> {1n+P.count(S.Cell{0n, 1n+y}, rest) == P.count(S.Cell{0n, 1n+y}, B.down(1n+p, rest)) : Nat}:
   match o:
     case Inl{e}:
-      %e : {1n+S.count(S.Cell{0n, 1n+y}, rest) == S.count(S.Cell{0n, 1n+y}, B.down(1n+_, rest)) : Nat}
-      %down_past(y, y, S.Cell{0n, 1n+y} <> rest, K.le_refl(y)) : {1n+S.count(S.Cell{0n, 1n+y}, rest) == _ : Nat}
-      %K.yes(S.same(S.Cell{0n, 1n+y}, S.Cell{0n, 1n+y}), K.same_refl(S.Cell{0n, 1n+y})) : {1n+S.count(S.Cell{0n, 1n+y}, rest) == S.bump(_, S.count(S.Cell{0n, 1n+y}, rest)) : Nat}
+      %e : {1n+P.count(S.Cell{0n, 1n+y}, rest) == P.count(S.Cell{0n, 1n+y}, B.down(1n+_, rest)) : Nat}
+      %down_past(y, y, S.Cell{0n, 1n+y} <> rest, K.le_refl(y)) : {1n+P.count(S.Cell{0n, 1n+y}, rest) == _ : Nat}
+      %K.yes(S.same(S.Cell{0n, 1n+y}, S.Cell{0n, 1n+y}), K.same_refl(S.Cell{0n, 1n+y})) : {1n+P.count(S.Cell{0n, 1n+y}, rest) == P.bump(_, P.count(S.Cell{0n, 1n+y}, rest)) : Nat}
       {==}
     case Inr{+u}:
-      %ih(u) : {1n+S.count(S.Cell{0n, 1n+y}, rest) == _ : Nat}
-      %apart_y(0n, 0n, 1n+p, 1n+y, gt_differs(y, p, u)) : {1n+S.count(S.Cell{0n, 1n+y}, rest) == 1n+S.bump(_, S.count(S.Cell{0n, 1n+y}, rest)) : Nat}
+      %ih(u) : {1n+P.count(S.Cell{0n, 1n+y}, rest) == _ : Nat}
+      %apart_y(0n, 0n, 1n+p, 1n+y, gt_differs(y, p, u)) : {1n+P.count(S.Cell{0n, 1n+y}, rest) == 1n+P.bump(_, P.count(S.Cell{0n, 1n+y}, rest)) : Nat}
       {==}
 
-def down_hit(n: Nat, +y: Nat, +rest: List<&2, S.Cell>, l: S.T(Nat.is_lt(y, n))) -> {1n+S.count(S.Cell{0n, 1n+y}, rest) == S.count(S.Cell{0n, 1n+y}, B.down(n, rest)) : Nat}:
+def down_hit(n: Nat, +y: Nat, +rest: List<&2, S.Cell>, l: S.T(Nat.is_lt(y, n))) -> {1n+P.count(S.Cell{0n, 1n+y}, rest) == P.count(S.Cell{0n, 1n+y}, B.down(n, rest)) : Nat}:
   match n:
     case 0n:
-      Empty.absurd({1n+S.count(S.Cell{0n, 1n+y}, rest) == S.count(S.Cell{0n, 1n+y}, rest) : Nat}, K.not_lt_zero(y, l))
+      Empty.absurd({1n+P.count(S.Cell{0n, 1n+y}, rest) == P.count(S.Cell{0n, 1n+y}, rest) : Nat}, K.not_lt_zero(y, l))
     case 1n++p:
       down_hit.pick(p, y, rest, K.lt_split(y, p, l), u => down_hit(p, y, S.Cell{0n, 1n+p} <> rest, u))
 

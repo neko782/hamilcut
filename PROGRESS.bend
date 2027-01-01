@@ -47,7 +47,7 @@ def need(lap: Nat, bar: Nat, s: P.Player) -> Nat:
   P.Player{game, +route, patience} = s
   match game:
     case S.Playing{head, body, apple}:
-      Nat.add(budget(lap, patience, apple, route), Nat.mul(S.pred(P.spare(route)), bar))
+      Nat.add(budget(lap, patience, apple, route), Nat.mul(P.pred(P.spare(route)), bar))
     case S.Won{x}:
       0n
     case S.Dead{}:
@@ -56,23 +56,23 @@ def need(lap: Nat, bar: Nat, s: P.Player) -> Nat:
 # index
 # -----
 
-def index_lt.if(hit: Bool, -a: S.Cell, +t: List<&2, S.Cell>, -n: Nat, i: S.T(Nat.is_eq(S.bump(hit, S.count(a, t)), 1n)),
-  r: S.T(Nat.is_eq(S.count(a, t), 1n)) -> S.T(Nat.is_le(1n+n, len(t)))) -> S.T(Nat.is_le(index.if(hit, n), len(t))):
+def index_lt.if(hit: Bool, -a: S.Cell, +t: List<&2, S.Cell>, -n: Nat, i: S.T(Nat.is_eq(P.bump(hit, P.count(a, t)), 1n)),
+  r: S.T(Nat.is_eq(P.count(a, t), 1n)) -> S.T(Nat.is_le(1n+n, len(t)))) -> S.T(Nat.is_le(index.if(hit, n), len(t))):
   match hit:
     case True{}:
       K.le_zero(len(t))
     case False{}:
       r(i)
 
-def index_lt(xs: List<&2, S.Cell>, +a: S.Cell, i: S.T(Nat.is_eq(S.count(a, xs), 1n))) -> S.T(Nat.is_le(1n+index(xs, a), len(xs))):
+def index_lt(xs: List<&2, S.Cell>, +a: S.Cell, i: S.T(Nat.is_eq(P.count(a, xs), 1n))) -> S.T(Nat.is_le(1n+index(xs, a), len(xs))):
   match xs:
     case Nil{}:
       i
     case +x <> +t:
       index_lt.if(S.same(x, a), a, t, index(t, a), i, j => index_lt(t, a, j))
 
-def index_snoc.if(hit: Bool, -a: S.Cell, -t: List<&2, S.Cell>, -n: Nat, -m: Nat, i: S.T(Nat.is_eq(S.bump(hit, S.count(a, t)), 1n)),
-  r: S.T(Nat.is_eq(S.count(a, t), 1n)) -> {n == m : Nat}) -> {index.if(hit, n) == index.if(hit, m) : Nat}:
+def index_snoc.if(hit: Bool, -a: S.Cell, -t: List<&2, S.Cell>, -n: Nat, -m: Nat, i: S.T(Nat.is_eq(P.bump(hit, P.count(a, t)), 1n)),
+  r: S.T(Nat.is_eq(P.count(a, t), 1n)) -> {n == m : Nat}) -> {index.if(hit, n) == index.if(hit, m) : Nat}:
   match hit:
     case True{}:
       {==}
@@ -80,7 +80,7 @@ def index_snoc.if(hit: Bool, -a: S.Cell, -t: List<&2, S.Cell>, -n: Nat, -m: Nat,
       %r(i) : {1n+n == 1n+_ : Nat}
       {==}
 
-def index_snoc(xs: List<&2, S.Cell>, +a: S.Cell, +tip: S.Cell, i: S.T(Nat.is_eq(S.count(a, xs), 1n))) -> {index(xs, a) == index(List.append(&2, S.Cell, xs, [tip]), a) : Nat}:
+def index_snoc(xs: List<&2, S.Cell>, +a: S.Cell, +tip: S.Cell, i: S.T(Nat.is_eq(P.count(a, xs), 1n))) -> {index(xs, a) == index(List.append(&2, S.Cell, xs, [tip]), a) : Nat}:
   match xs:
     case Nil{}:
       Empty.absurd({0n == index([tip], a) : Nat}, i)
@@ -114,7 +114,7 @@ def less(+apple: S.Cell, route: P.Route, hint: P.Hint) -> Bool:
   P.Hint{to, next} = hint
   S.same(to, apple) || Nat.is_le(2n+left(next, apple), 1n+left(route, apple))
 
-def less_follow.if(hit: Bool, +apple: S.Cell, +t: List<&2, S.Cell>, +tip: S.Cell, +i: S.T(Nat.is_eq(S.bump(hit, S.count(apple, t)), 1n)))
+def less_follow.if(hit: Bool, +apple: S.Cell, +t: List<&2, S.Cell>, +tip: S.Cell, +i: S.T(Nat.is_eq(P.bump(hit, P.count(apple, t)), 1n)))
   -> S.T(hit || Nat.is_le(2n+index(P.advance(hit, t, tip), apple), 1n+index.if(hit, index(t, apple)))):
   match hit:
     case True{}:

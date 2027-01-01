@@ -1,5 +1,6 @@
-# What is claimed about the player. SPEC.bend has the rules of the game and
-# player.bend the code; PROOF.bend proves every law here.
+# What is claimed: the snake always wins. This file and the rules in SPEC.bend
+# are all there is to read. The rest is code that the laws only ask questions,
+# and what it answers cannot bend the rules. PROOF.bend proves both laws.
 #
 #   bend PROOF.bend
 
@@ -9,137 +10,48 @@ import ./player.bend as P
 import ./board.bend as B
 import ./run.bend as R
 
-# The invariant
-# -------------
-# While playing, the route is a certificate and the apple is on a free cell. The
-# certificate closes the snake into a Hamiltonian cycle, either now or after a
-# legal walk to the apple. A won game has no free cell. A dead one is not sound.
+# A game by the rules. Every turn brings advice for the player, and a wish for
+# where the next apple goes. The player, `think`, sees the game and names a cell.
+# Only `S.move` changes the game.
+def play(turns: List<&2, P.Turn>, +w: Nat, +h: Nat, +k: Nat, mind: P.Mind, +game: S.Game) -> S.Game:
+  match turns:
+    case Nil{}:
+      game
+    case P.Turn{advice, pick} <> rest:
+      +choice = P.think(w, h, k, advice, mind, game)
+      play(rest, w, h, k, P.mind(choice), S.move(w, h, P.cell(choice), pick, game))
 
-def sound(+w: Nat, +h: Nat, k: Nat, s: P.Player) -> Bool:
-  P.Player{game, +route, patience} = s
-  match game:
-    case S.Playing{+head, +body, +apple}:
-      P.valid(w, h, head, body, apple, route)
-        && (S.free(w, h, apple, head <> body)
-        && (Nat.is_le(patience, k)
-        && P.small(Nat.mul(h, w), route)))
-    case S.Won{snake}:
-      Maybe.is_none(&2, S.Cell, S.first_free(h, w, snake))
-    case S.Dead{}:
-      False{}
+# the same from the opening, on a board of 2+a columns and 2+2b rows
+def whole(+a: Nat, +b: Nat, +k: Nat, +apple: S.Cell, turns: List<&2, P.Turn>) -> S.Game:
+  play(turns, 2n+a, 2n+Nat.double(b), k, B.mind(a, b, k), S.start(2n+a, 2n+Nat.double(b), apple))
 
-# moves any single apple can take: k free ones, then at most one lap
-def per_apple(w: Nat, h: Nat, k: Nat) -> Nat:
-  Nat.add(k, Nat.mul(h, w))
+# The most moves a w x h game can take. Every cell but the first needs an apple,
+# and an apple takes at most k moves on advice and then one lap of the board.
+def limit(+w: Nat, +h: Nat, k: Nat) -> Nat:
+  Nat.mul(Nat.sub(Nat.mul(h, w), 1n), Nat.add(k, Nat.mul(h, w)))
 
-# moves a whole game can take: one apple for every cell but the first
-def per_game(+w: Nat, +h: Nat, k: Nat) -> Nat:
-  Nat.mul(S.pred(Nat.mul(h, w)), per_apple(w, h, k))
-
-# won already, or longer than n
-def fed(n: Nat, g: S.Game) -> Bool:
-  match g:
-    case S.Won{s}:
-      True{}
-    case S.Playing{head, body, apple}:
-      Nat.is_lt(n, 1n+List.length(&2, S.Cell, body))
-    case S.Dead{}:
-      False{}
-
-# The rules mean what they should
-# -------------------------------
-
-# LAW: whoever spawns apples may choose any free cell
-law spawn_is_free_choice:
-  for +w: Nat
-  for +h: Nat
-  for +pick: S.Cell
-  for +snake: List<&2, S.Cell>
-  for ok: S.T(S.free(w, h, pick, snake))
-  {S.spawn(w, h, pick, snake) == Some{pick} : Maybe<&2, S.Cell>}
-
-# LAW: apples only ever appear on free cells
-law spawn_is_legal:
-  for +w: Nat
-  for +h: Nat
-  for +pick: S.Cell
-  for +snake: List<&2, S.Cell>
-  for +apple: S.Cell
-  for e: {S.spawn(w, h, pick, snake) == Some{apple} : Maybe<&2, S.Cell>}
-  S.T(S.free(w, h, apple, snake))
-
-# The player, on any board, from any sound state
-# ----------------------------------------------
-
-# LAW: the opening is sound, on every board with 2+a columns and 2+2b rows
-law start_sound:
-  for +a: Nat
-  for +b: Nat
-  for +k: Nat
-  for +pick: S.Cell
-  S.T(sound(B.width(a), B.height(b), k, B.start(a, b, k, pick)))
-
-# LAW: whatever the advice and the apple, a step keeps the state sound
-law step_sound:
-  for +w: Nat
-  for +h: Nat
-  for +k: Nat
-  for +turn: P.Turn
-  for +s: P.Player
-  for +ok: S.T(sound(w, h, k, s))
-  S.T(sound(w, h, k, P.step(w, h, k, turn, s)))
-
-# LAW: no step dies
-law step_survives:
-  for +w: Nat
-  for +h: Nat
-  for +k: Nat
-  for +turn: P.Turn
-  for +s: P.Player
-  for +ok: S.T(sound(w, h, k, s))
-  S.T(S.alive(P.game(P.step(w, h, k, turn, s))))
-
-# LAW: within k + w*h moves the snake eats, so it is longer or has won
-law apple_in_time:
-  for +w: Nat
-  for +h: Nat
-  for +k: Nat
-  for +s: P.Player
-  for world: P.World(per_apple(w, h, k))
-  for +ok: S.T(sound(w, h, k, s))
-  S.T(fed(S.size(P.game(s)), P.game(P.play(per_apple(w, h, k), w, h, k, world, s))))
-
-# The main theorem
-# ----------------
-
-# LAW: on every board with 2+a columns and 2+2b rows, for every opponent
-# (any advice, any apples), after (w*h - 1) * (k + w*h) moves or more the game
-# is won, and the snake covers every cell c of the board
+# LAW: whatever the turns bring, after `limit` of them or more the game is won,
+# and the snake covers every cell c of the board
 law always_wins:
   for +a: Nat
   for +b: Nat
   for +k: Nat
-  for +pick: S.Cell
-  for +n: Nat
-  for enough: S.T(Nat.is_le(per_game(B.width(a), B.height(b), k), n))
-  for world: P.World(n)
+  for +apple: S.Cell
+  for +turns: List<&2, P.Turn>
+  for enough: S.T(Nat.is_le(limit(2n+a, 2n+Nat.double(b), k), List.length(&2, P.Turn, turns)))
   for +c: S.Cell
-  S.T(S.won_over(B.width(a), B.height(b), c,
-    P.game(P.play(n, B.width(a), B.height(b), k, world, B.start(a, b, k, pick)))))
+  S.T(S.won_over(2n+a, 2n+Nat.double(b), c, whole(a, b, k, apple, turns)))
 
-# The game you watch
-# ------------------
-
-# LAW: the program itself: calling run.bend's `tick`, as the window and the
-# benchmark do, wins from every seed, with the advisor or without it
-law the_game_wins:
+# LAW: the program plays such a game. Whatever the seed, and with the advisor or
+# without it, its game after n ticks is a game as above with some n turns.
+law program_plays:
   for +a: Nat
   for +b: Nat
   for +k: Nat
   for +smart: Bool
   for +seed: U32
   for +n: Nat
-  for enough: S.T(Nat.is_le(per_game(B.width(a), B.height(b), k), n))
-  for +c: S.Cell
-  S.T(S.won_over(B.width(a), B.height(b), c,
-    R.game(R.ticks(n, B.width(a), B.height(b), k, smart, R.begin(a, b, k, seed)))))
+  exs apple: S.Cell
+  exs turns: List<&2, P.Turn>
+  {n == List.length(&2, P.Turn, turns) : Nat}
+    & {whole(a, b, k, apple, turns) == R.game(R.ticks(n, 2n+a, 2n+Nat.double(b), k, smart, R.begin(a, b, k, seed))) : S.Game}

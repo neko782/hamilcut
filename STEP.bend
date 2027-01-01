@@ -95,17 +95,17 @@ def once_at(+w: Nat, +h: Nat, c: S.Cell, +sn: List<&2, S.Cell>, +pl: List<&2, S.
 # --------------------------------------------
 
 def once_next(eats: Bool, +c: S.Cell, +head: S.Cell, +body: List<&2, S.Cell>, +n: S.Cell, +t: List<&2, S.Cell>)
-  -> {Nat.add(S.count(c, head <> body), S.count(c, n <> t))
-      == Nat.add(S.count(c, n <> S.kept(eats, head, body)), S.count(c, P.advance(eats, t, P.last(body, head)))) : Nat}:
+  -> {Nat.add(P.count(c, head <> body), P.count(c, n <> t))
+      == Nat.add(P.count(c, n <> S.kept(eats, head, body)), P.count(c, P.advance(eats, t, P.last(body, head)))) : Nat}:
   match eats:
     case True{}:
-      K.trade(S.same(n, c), False{}, S.count(c, head <> body), S.count(c, t))
+      K.trade(S.same(n, c), False{}, P.count(c, head <> body), P.count(c, t))
     case False{}:
-      %K.sym(Nat, S.count(c, head <> body), S.bump(S.same(P.last(body, head), c), S.count(c, S.front(body, head))), K.count_front(c, body, head))
-        : {Nat.add(_, S.count(c, n <> t)) == Nat.add(S.count(c, n <> S.front(body, head)), S.count(c, List.append(&2, S.Cell, t, [P.last(body, head)]))) : Nat}
+      %K.sym(Nat, P.count(c, head <> body), P.bump(S.same(P.last(body, head), c), P.count(c, S.front(body, head))), K.count_front(c, body, head))
+        : {Nat.add(_, P.count(c, n <> t)) == Nat.add(P.count(c, n <> S.front(body, head)), P.count(c, List.append(&2, S.Cell, t, [P.last(body, head)]))) : Nat}
       %K.count_snoc(c, t, P.last(body, head))
-        : {Nat.add(S.bump(S.same(P.last(body, head), c), S.count(c, S.front(body, head))), S.count(c, n <> t)) == Nat.add(S.count(c, n <> S.front(body, head)), _) : Nat}
-      K.trade(S.same(n, c), S.same(P.last(body, head), c), S.count(c, S.front(body, head)), S.count(c, t))
+        : {Nat.add(P.bump(S.same(P.last(body, head), c), P.count(c, S.front(body, head))), P.count(c, n <> t)) == Nat.add(P.count(c, n <> S.front(body, head)), _) : Nat}
+      K.trade(S.same(n, c), S.same(P.last(body, head), c), P.count(c, S.front(body, head)), P.count(c, t))
 
 def each_row_next(x: Nat, +eats: Bool, +y: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +n: S.Cell, +t: List<&2, S.Cell>, +e: S.T(P.each.row(x, y, head <> body, n <> t)))
   -> S.T(P.each.row(x, y, n <> S.kept(eats, head, body), P.advance(eats, t, P.last(body, head)))):
@@ -222,18 +222,18 @@ def follow_cert(eats: Bool, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.C
 # A certificate makes the move legal
 # ----------------------------------
 
-def self_absent.go(b: Bool, n: Nat, -m: Nat, e: {True{} == b : Bool}, o: S.T(Nat.is_eq(Nat.add(S.bump(b, n), m), 1n))) -> S.T(S.is_zero(n)):
+def self_absent.go(b: Bool, n: Nat, -m: Nat, e: {True{} == b : Bool}, o: S.T(Nat.is_eq(Nat.add(P.bump(b, n), m), 1n))) -> S.T(K.is_zero(n)):
   match b n:
     case True{} 0n:
       Unit{}
     case True{} 1n+p:
       o
     case False{} n2:
-      Empty.absurd(S.T(S.is_zero(n2)), K.true_false(e))
+      Empty.absurd(S.T(K.is_zero(n2)), K.true_false(e))
 
 def self_absent(+to: S.Cell, +stay: List<&2, S.Cell>, -plan: List<&2, S.Cell>, e: {True{} == S.same(to, to) : Bool}, o: S.T(P.once(to, to <> stay, plan)))
   -> S.T(S.absent(to, stay)):
-  self_absent.go(S.same(to, to), S.count(to, stay), S.count(to, plan), e, o)
+  K.zero_absent(to, stay, self_absent.go(S.same(to, to), P.count(to, stay), P.count(to, plan), e, o))
 
 def legal_ok(+w: Nat, +h: Nat, +head: S.Cell, +to: S.Cell, +stay: List<&2, S.Cell>, +plan: List<&2, S.Cell>, t: S.T(S.touch(head, to)), +c: S.T(P.cert(w, h, to, stay, plan)))
   -> S.T(S.legal(w, h, head, to, stay)):
@@ -247,8 +247,9 @@ def legal_ok(+w: Nat, +h: Nat, +head: S.Cell, +to: S.Cell, +stay: List<&2, S.Cel
 # ------------------------------------------
 
 def in_plan(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>,
-  c: S.T(P.cert(w, h, head, body, plan)), +f: S.T(S.free(w, h, apple, head <> body))) -> S.T(Nat.is_eq(S.count(apple, plan), 1n)):
-  K.zero_add(S.count(apple, head <> body), S.count(apple, plan), K.and_r(S.on_board(w, h, apple), S.absent(apple, head <> body), f),
+  c: S.T(P.cert(w, h, head, body, plan)), +f: S.T(S.free(w, h, apple, head <> body))) -> S.T(Nat.is_eq(P.count(apple, plan), 1n)):
+  K.zero_add(P.count(apple, head <> body), P.count(apple, plan),
+    K.absent_zero(apple, head <> body, K.and_r(S.on_board(w, h, apple), S.absent(apple, head <> body), f)),
     once_at(w, h, apple, head <> body, plan, cert_each(w, h, head, body, plan, c), K.and_l(S.on_board(w, h, apple), S.absent(apple, head <> body), f)))
 
 # what `certified` asks for, by whether the move eats

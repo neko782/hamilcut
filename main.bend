@@ -1,5 +1,5 @@
 # Watch the verified player. Every move comes from run.bend's `tick`, the
-# function LAWS.bend's `the_game_wins` is about.
+# function LAWS.bend's `program_plays` is about.
 #
 #   bend main.bend -o ouroboros && ./ouroboros [--speed N] [seed]
 #

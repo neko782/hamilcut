@@ -64,9 +64,25 @@ def all_on(+w: Nat, +h: Nat, xs: List<&2, S.Cell>) -> Bool:
     case x <> t:
       S.on_board(w, h, x) && all_on(w, h, t)
 
+# n, plus one when b holds
+def bump(b: Bool, n: Nat) -> Nat:
+  match b:
+    case True{}:
+      1n+n
+    case False{}:
+      n
+
+# how often c occurs in xs
+def count(+c: S.Cell, xs: List<&2, S.Cell>) -> Nat:
+  match xs:
+    case Nil{}:
+      0n
+    case x <> t:
+      bump(S.same(x, c), count(c, t))
+
 # c is on the snake or on the plan, once in total
 def once(+c: S.Cell, snake: List<&2, S.Cell>, plan: List<&2, S.Cell>) -> Bool:
-  Nat.is_eq(Nat.add(S.count(c, snake), S.count(c, plan)), 1n)
+  Nat.is_eq(Nat.add(count(c, snake), count(c, plan)), 1n)
 
 # ... for columns 0 .. x-1 of row y
 def each.row(x: Nat, +y: Nat, +snake: List<&2, S.Cell>, +plan: List<&2, S.Cell>) -> Bool:
@@ -162,11 +178,18 @@ def follow(+head: S.Cell, body: List<&2, S.Cell>, +apple: S.Cell, route: Route) 
     case Walk{x, y <> t, loop}:
       Hint{x, Walk{y, t, loop}}
 
+def pred(n: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n+p:
+      p
+
 # how many cells must be off the snake after a move, if n are now
 def room(eats: Bool, n: Nat) -> Nat:
   match eats:
     case True{}:
-      S.pred(n)
+      pred(n)
     case False{}:
       n
 
@@ -214,48 +237,46 @@ def rested(eats: Bool, +k: Nat, patience: Nat) -> Nat:
     case False{} 1n+p:
       p
 
-def act(+w: Nat, +h: Nat, +k: Nat, pick: S.Cell, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, patience: Nat, hint: Hint) -> Player:
+# What the player remembers between moves, and what it answers on a move: the
+# cell to go to, and what to remember.
+type Mind is Data:
+  Mind{route: Route, patience: Nat}
+
+type Choice is Data:
+  Choice{to: S.Cell, mind: Mind}
+
+def cell(c: Choice) -> S.Cell:
+  Choice{to, mind} = c
+  to
+
+def mind(c: Choice) -> Mind:
+  Choice{to, mind} = c
+  mind
+
+def answer(+k: Nat, apple: S.Cell, patience: Nat, hint: Hint) -> Choice:
   Hint{+to, next} = hint
-  Player{S.move(w, h, to, pick, S.Playing{head, body, apple}), next,
-    rested(S.same(to, apple), k, patience)}
+  Choice{to, Mind{next, rested(S.same(to, apple), k, patience)}}
+
+# The player. It only names a cell: the rules decide what comes of it. Once the
+# game is over any cell will do.
+def think(+w: Nat, +h: Nat, +k: Nat, hints: List<&2, Hint>, m: Mind, game: S.Game) -> Choice:
+  Mind{+route, +patience} = m
+  match game:
+    case S.Playing{+head, +body, +apple}:
+      answer(k, apple, patience, decide(patience, w, h, head, body, apple, route, hints))
+    case _:
+      Choice{S.Cell{0n, 0n}, Mind{route, patience}}
+
+def moved(w: Nat, h: Nat, pick: S.Cell, game: S.Game, c: Choice) -> Player:
+  Choice{to, Mind{route, patience}} = c
+  Player{S.move(w, h, to, pick, game), route, patience}
 
 # One move of the verified player. This is the function the game runs.
 def step(+w: Nat, +h: Nat, +k: Nat, turn: Turn, s: Player) -> Player:
   Turn{hints, pick} = turn
-  Player{game, route, +patience} = s
-  match game:
-    case S.Playing{+head, +body, +apple}:
-      act(w, h, k, pick, head, body, apple, patience,
-        decide(patience, w, h, head, body, apple, route, hints))
-    case S.Won{s}:
-      Player{S.Won{s}, route, patience}
-    case S.Dead{}:
-      Player{S.Dead{}, route, patience}
+  Player{+game, route, patience} = s
+  moved(w, h, pick, game, think(w, h, k, hints, Mind{route, patience}, game))
 
 def game(s: Player) -> S.Game:
   Player{g, route, patience} = s
   g
-
-# Whole games
-# -----------
-
-# An opponent for n moves: shown the state, it answers with a turn and with
-# its strategy for the remaining moves. It can be random, adaptive, hostile or
-# have a memory: both the advice and the apples are entirely up to it.
-def World(n: Nat) -> Type:
-  match n:
-    case 0n:
-      Unit
-    case 1n+p:
-      Player -> (Turn & World(p))
-
-def play.turn(-p: Nat, answer: Turn & World(p), go: Turn -> World(p) -> Player) -> Player:
-  (turn, rest) = answer
-  go(turn, rest)
-
-def play(n: Nat, +w: Nat, +h: Nat, +k: Nat, world: World(n), +s: Player) -> Player:
-  match n:
-    case 0n:
-      s
-    case 1n++p:
-      play.turn(p, world(s), turn => rest => play(p, w, h, k, rest, step(w, h, k, turn, s)))
