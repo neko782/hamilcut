@@ -76,11 +76,11 @@ No `@unsafe`, `def f?` or axiom is used anywhere.
 | | plain cycle following | with the advisor |
 | --- | --- | --- |
 | games won | 32 of 32 | 32 of 32 |
-| moves per game | 16295 | 6144 |
-| moves per apple | 63.9 | 24.0 |
-| most moves for one apple | 251 | 149 |
-| moves that left the previous certificate | 0% | 2.5% |
-| moves that reshaped the certificate | 0% | 52.2% |
+| moves per game | 16295 | 5334 |
+| moves per apple | 63.9 | 20.9 |
+| most moves for one apple | 251 | 151 |
+| moves that left the previous certificate | 0% | 1.6% |
+| moves that reshaped the certificate | 0% | 5.1% |
 | moves forced by the fallback | 0 | 0 |
 
 Moves per apple while the snake fills each eighth of the board:
@@ -88,7 +88,7 @@ Moves per apple while the snake fills each eighth of the board:
 | | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | plain | 117.7 | 101.1 | 88.9 | 71.9 | 57.0 | 41.1 | 24.9 | 8.2 |
-| advisor | 21.7 | 25.7 | 31.9 | 33.1 | 29.9 | 25.2 | 17.4 | 7.5 |
+| advisor | 14.9 | 21.1 | 26.6 | 28.5 | 27.8 | 23.8 | 17.1 | 7.0 |
 
 "Left" counts moves that went to a different cell than the certificate of the
 move before. It is low because one change usually redraws the whole way to the
@@ -109,10 +109,13 @@ left, and both players mostly chase their tail.
 | `stats.bend` | the benchmark |
 | `PROOF.bend` | the proofs, with their lemmas in `KIT`, `STEP`, `SPAWN`, `PROGRESS` and `ZIGZAG` |
 
-Each move the advisor cuts a loop out of the cycle before the apple and merges
-it back in after the apple, as long as that gets the snake there sooner. The
-player checks the resulting cycle from scratch and ignores it if anything is
-wrong. Following the current cycle one step is proven to always pass that check.
+Each move the advisor makes up to 3000 small random edits to the cycle: where
+two steps of it run side by side, it joins them the other way. That either turns
+a stretch of the cycle around, or cuts off a loop that is merged back in
+elsewhere. Edits may make the way to the apple slightly longer for a while, and
+the best cycle found is the advice. The player checks that cycle from scratch and
+ignores it if anything is wrong. Following the current cycle one step is proven
+to always pass that check.
 
 The proof counts moves. Patience plus the length of the plan, or the distance to
 the apple once patience is out, drops with every move that does not eat. Every

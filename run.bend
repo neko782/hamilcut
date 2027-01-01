@@ -43,7 +43,7 @@ def pick(seed: U32, s: P.Player) -> S.Cell:
 def hints(smart: Bool, seed: U32, s: P.Player) -> List<&2, P.Hint>:
   match smart:
     case True{}:
-      A.advise(seed, 2n, s)
+      A.advise(seed, 3000n, s)
     case False{}:
       Nil{}
 
