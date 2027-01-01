@@ -219,68 +219,6 @@ def follow_cert(eats: Bool, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.C
   +to = K.and_r(S.on_board(w, h, n), P.all_on(w, h, t), po)
   follow_cert.by(eats, w, h, head, body, n, t, go, ct, pa, ea, so, no, to)
 
-def room_ok(eats: Bool, -n: S.Cell, +t: List<&2, S.Cell>, -tip: S.Cell)
-  -> S.T(Nat.is_eq(List.length(&2, S.Cell, P.advance(eats, t, tip)), P.room(eats, n <> t))):
-  match eats:
-    case True{}:
-      K.eq_refl(List.length(&2, S.Cell, t))
-    case False{}:
-      %K.len_snoc(t, tip) : S.T(Nat.is_eq(_, 1n+List.length(&2, S.Cell, t)))
-      K.eq_refl(List.length(&2, S.Cell, t))
-
-def in_plan(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>,
-  c: S.T(P.cert(w, h, head, body, plan)), +f: S.T(S.free(w, h, apple, head <> body))) -> S.T(Nat.is_eq(S.count(apple, plan), 1n)):
-  K.zero_add(S.count(apple, head <> body), S.count(apple, plan), K.and_r(S.on_board(w, h, apple), S.absent(apple, head <> body), f),
-    once_at(w, h, apple, head <> body, plan, cert_each(w, h, head, body, plan, c), K.and_l(S.on_board(w, h, apple), S.absent(apple, head <> body), f)))
-
-def follow_ok(plan: List<&2, S.Cell>, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell,
-  +c: S.T(P.cert(w, h, head, body, plan)), i: S.T(Nat.is_eq(S.count(apple, plan), 1n)))
-  -> S.T(P.certified(w, h, head, body, apple, plan, P.follow(head, body, apple, plan))):
-  match plan:
-    case Nil{}:
-      Empty.absurd(S.T(P.certified(w, h, head, body, apple, Nil{}, P.Hint{head, Nil{}})), i)
-    case +n <> +t:
-      +eats = S.same(n, apple)
-      +next = P.advance(eats, t, P.last(body, head))
-      K.and_i(S.touch(head, n),
-        Nat.is_eq(List.length(&2, S.Cell, next), P.room(eats, n <> t)) && P.cert(w, h, n, S.kept(eats, head, body), next),
-        K.and_l(S.touch(head, n), P.chain(t, n, P.last(body, head)), cert_chain(w, h, head, body, n <> t, c)),
-        K.and_i(Nat.is_eq(List.length(&2, S.Cell, next), P.room(eats, n <> t)), P.cert(w, h, n, S.kept(eats, head, body), next),
-          room_ok(eats, n, t, P.last(body, head)),
-          follow_cert(eats, w, h, head, body, n, t, c)))
-
-# Whatever is chosen is certified
-# -------------------------------
-
-def choose_ok.if(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>, +hint: P.Hint, -rest: Unit -> P.Hint,
-  ok: Bool, e: {ok == P.certified(w, h, head, body, apple, plan, hint) : Bool}, r: S.T(P.certified(w, h, head, body, apple, plan, rest(Unit{}))))
-  -> S.T(P.certified(w, h, head, body, apple, plan, P.choose.if(hint, rest, ok))):
-  match ok:
-    case True{}:
-      %e : S.T(_)
-      Unit{}
-    case False{}:
-      r
-
-def choose_ok(hints: List<&2, P.Hint>, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>,
-  f: S.T(P.certified(w, h, head, body, apple, plan, P.follow(head, body, apple, plan))))
-  -> S.T(P.certified(w, h, head, body, apple, plan, P.choose(hints, w, h, head, body, apple, plan))):
-  match hints:
-    case Nil{}:
-      f
-    case +hint <> +t:
-      choose_ok.if(w, h, head, body, apple, plan, hint, u => P.choose(t, w, h, head, body, apple, plan),
-        P.certified(w, h, head, body, apple, plan, hint), {==}, choose_ok(t, w, h, head, body, apple, plan, f))
-
-def decide_ok(patience: Nat, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>, +hints: List<&2, P.Hint>,
-  f: S.T(P.certified(w, h, head, body, apple, plan, P.follow(head, body, apple, plan))))
-  -> S.T(P.certified(w, h, head, body, apple, plan, P.decide(patience, w, h, head, body, apple, plan, hints))):
-  match patience:
-    case 0n:
-      f
-    case 1n+p:
-      choose_ok(hints, w, h, head, body, apple, plan, f)
-
 # A certificate makes the move legal
 # ----------------------------------
 
@@ -304,3 +242,122 @@ def legal_ok(+w: Nat, +h: Nat, +head: S.Cell, +to: S.Cell, +stay: List<&2, S.Cel
     K.and_i(S.on_board(w, h, to), S.absent(to, stay), on,
       self_absent(to, stay, plan, K.yes(S.same(to, to), K.same_refl(to)),
         once_at(w, h, to, to <> stay, plan, cert_each(w, h, to, stay, plan, c), on))))
+
+# The next step along the route is certified
+# ------------------------------------------
+
+def in_plan(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>,
+  c: S.T(P.cert(w, h, head, body, plan)), +f: S.T(S.free(w, h, apple, head <> body))) -> S.T(Nat.is_eq(S.count(apple, plan), 1n)):
+  K.zero_add(S.count(apple, head <> body), S.count(apple, plan), K.and_r(S.on_board(w, h, apple), S.absent(apple, head <> body), f),
+    once_at(w, h, apple, head <> body, plan, cert_each(w, h, head, body, plan, c), K.and_l(S.on_board(w, h, apple), S.absent(apple, head <> body), f)))
+
+# what `certified` asks for, by whether the move eats
+def parts(+eats: Bool, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, route: P.Route, +to: S.Cell, +next: P.Route) -> Bool:
+  S.legal(w, h, head, to, S.kept(eats, head, body))
+    && (Nat.is_eq(P.spare(next), P.room(eats, P.spare(route)))
+    && (P.small(Nat.mul(h, w), next)
+    && P.after(eats, next, w, h, head, body, apple, to)))
+
+def parts_make(+eats: Bool, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +route: P.Route, +to: S.Cell, +next: P.Route,
+  a: S.T(S.legal(w, h, head, to, S.kept(eats, head, body))), b: S.T(Nat.is_eq(P.spare(next), P.room(eats, P.spare(route)))),
+  c: S.T(P.small(Nat.mul(h, w), next)), d: S.T(P.after(eats, next, w, h, head, body, apple, to))) -> S.T(parts(eats, w, h, head, body, apple, route, to, next)):
+  +ge = P.after(eats, next, w, h, head, body, apple, to)
+  +gs = P.small(Nat.mul(h, w), next)
+  +gr = Nat.is_eq(P.spare(next), P.room(eats, P.spare(route)))
+  K.and_i(S.legal(w, h, head, to, S.kept(eats, head, body)), gr && (gs && ge), a, K.and_i(gr, gs && ge, b, K.and_i(gs, ge, c, d)))
+
+def room_ok(eats: Bool, +t: List<&2, S.Cell>, -tip: S.Cell)
+  -> S.T(Nat.is_eq(List.length(&2, S.Cell, P.advance(eats, t, tip)), P.room(eats, 1n+List.length(&2, S.Cell, t)))):
+  match eats:
+    case True{}:
+      K.eq_refl(List.length(&2, S.Cell, t))
+    case False{}:
+      %K.len_snoc(t, tip) : S.T(Nat.is_eq(_, 1n+List.length(&2, S.Cell, t)))
+      K.eq_refl(List.length(&2, S.Cell, t))
+
+def small_ok(eats: Bool, +t: List<&2, S.Cell>, -tip: S.Cell, +n: Nat, l: S.T(Nat.is_le(1n+List.length(&2, S.Cell, t), n)))
+  -> S.T(Nat.is_le(List.length(&2, S.Cell, P.advance(eats, t, tip)), n)):
+  match eats:
+    case True{}:
+      K.le_down(List.length(&2, S.Cell, t), n, l)
+    case False{}:
+      %K.len_snoc(t, tip) : S.T(Nat.is_le(_, n))
+      l
+
+def after_cycle(eats: Bool, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +to: S.Cell, +loop: List<&2, S.Cell>,
+  c: S.T(P.cert(w, h, to, S.kept(eats, head, body), loop))) -> S.T(P.after(eats, P.Cycle{loop}, w, h, head, body, apple, to)):
+  match eats:
+    case True{}:
+      c
+    case False{}:
+      c
+
+def follow_ok(route: P.Route, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell,
+  +v: S.T(P.valid(w, h, head, body, apple, route)), +f: S.T(S.free(w, h, apple, head <> body)), +l: S.T(P.small(Nat.mul(h, w), route)))
+  -> S.T(P.certified(w, h, head, body, apple, route, P.follow(head, body, apple, route))):
+  match route:
+    case P.Cycle{Nil{}}:
+      Empty.absurd(S.T(P.certified(w, h, head, body, apple, P.Cycle{Nil{}}, P.Hint{head, P.Cycle{Nil{}}})), in_plan(w, h, head, body, apple, Nil{}, v, f))
+    case P.Cycle{+n <> +t}:
+      +eats = S.same(n, apple)
+      +next = P.advance(eats, t, P.last(body, head))
+      +c = follow_cert(eats, w, h, head, body, n, t, v)
+      parts_make(eats, w, h, head, body, apple, P.Cycle{n <> t}, n, P.Cycle{next},
+        legal_ok(w, h, head, n, S.kept(eats, head, body), next, K.and_l(S.touch(head, n), P.chain(t, n, P.last(body, head)), cert_chain(w, h, head, body, n <> t, v)), c),
+        room_ok(eats, t, P.last(body, head)),
+        small_ok(eats, t, P.last(body, head), Nat.mul(h, w), l),
+        after_cycle(eats, w, h, head, body, apple, n, next, c))
+    case P.Walk{+x, Nil{}, +loop}:
+      +go = S.legal(w, h, head, x, head <> body)
+      +ce = P.cert(w, h, x, head <> body, loop)
+      +r = K.and_r(S.same(x, apple), go && ce, v)
+      %K.yes(S.same(x, apple), K.and_l(S.same(x, apple), go && ce, v)) : S.T(parts(_, w, h, head, body, apple, P.Walk{x, Nil{}, loop}, x, P.Cycle{loop}))
+      parts_make(True{}, w, h, head, body, apple, P.Walk{x, Nil{}, loop}, x, P.Cycle{loop},
+        K.and_l(go, ce, r), K.eq_refl(List.length(&2, S.Cell, loop)),
+        K.and_r(Nat.is_le(1n, Nat.mul(h, w)), Nat.is_le(List.length(&2, S.Cell, loop), Nat.mul(h, w)), l),
+        K.and_r(go, ce, r))
+    case P.Walk{+x, +y <> +t, +loop}:
+      +go = S.legal(w, h, head, x, S.front(body, head))
+      +on = P.walk(t, y, w, h, x, S.front(body, head), apple, loop)
+      +r = K.and_r(Bool.not(S.same(x, apple)), go && on, v)
+      +n = List.length(&2, S.Cell, t)
+      +len = Nat.is_le(List.length(&2, S.Cell, loop), Nat.mul(h, w))
+      %K.no(S.same(x, apple), K.and_l(Bool.not(S.same(x, apple)), go && on, v)) : S.T(parts(_, w, h, head, body, apple, P.Walk{x, y <> t, loop}, x, P.Walk{y, t, loop}))
+      parts_make(False{}, w, h, head, body, apple, P.Walk{x, y <> t, loop}, x, P.Walk{y, t, loop},
+        K.and_l(go, on, r), K.eq_refl(List.length(&2, S.Cell, loop)),
+        K.and_i(Nat.is_le(1n+n, Nat.mul(h, w)), len,
+          K.le_down(1n+n, Nat.mul(h, w), K.and_l(Nat.is_le(2n+n, Nat.mul(h, w)), len, l)),
+          K.and_r(Nat.is_le(2n+n, Nat.mul(h, w)), len, l)),
+        K.and_r(go, on, r))
+
+# Whatever is chosen is certified
+# -------------------------------
+
+def choose_ok.if(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +route: P.Route, +hint: P.Hint, -rest: Unit -> P.Hint,
+  ok: Bool, e: {ok == P.certified(w, h, head, body, apple, route, hint) : Bool}, r: S.T(P.certified(w, h, head, body, apple, route, rest(Unit{}))))
+  -> S.T(P.certified(w, h, head, body, apple, route, P.choose.if(hint, rest, ok))):
+  match ok:
+    case True{}:
+      %e : S.T(_)
+      Unit{}
+    case False{}:
+      r
+
+def choose_ok(hints: List<&2, P.Hint>, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +route: P.Route,
+  f: S.T(P.certified(w, h, head, body, apple, route, P.follow(head, body, apple, route))))
+  -> S.T(P.certified(w, h, head, body, apple, route, P.choose(hints, w, h, head, body, apple, route))):
+  match hints:
+    case Nil{}:
+      f
+    case +hint <> +t:
+      choose_ok.if(w, h, head, body, apple, route, hint, u => P.choose(t, w, h, head, body, apple, route),
+        P.certified(w, h, head, body, apple, route, hint), {==}, choose_ok(t, w, h, head, body, apple, route, f))
+
+def decide_ok(patience: Nat, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +route: P.Route, +hints: List<&2, P.Hint>,
+  f: S.T(P.certified(w, h, head, body, apple, route, P.follow(head, body, apple, route))))
+  -> S.T(P.certified(w, h, head, body, apple, route, P.decide(patience, w, h, head, body, apple, route, hints))):
+  match patience:
+    case 0n:
+      f
+    case 1n+p:
+      choose_ok(hints, w, h, head, body, apple, route, f)

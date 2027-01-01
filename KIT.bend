@@ -32,6 +32,20 @@ def and_i(a: Bool, -b: Bool, x: S.T(a), y: S.T(b)) -> S.T(a && b):
     case False{}:
       x
 
+def or_l(a: Bool, -b: Bool, w: S.T(a)) -> S.T(a || b):
+  match a:
+    case True{}:
+      Unit{}
+    case False{}:
+      Empty.absurd(S.T(b), w)
+
+def or_r(a: Bool, -b: Bool, w: S.T(b)) -> S.T(a || b):
+  match a:
+    case True{}:
+      Unit{}
+    case False{}:
+      w
+
 def yes(b: Bool, w: S.T(b)) -> {True{} == b : Bool}:
   match b:
     case True{}:

@@ -54,4 +54,4 @@ def height(b: Nat) -> Nat:
 
 def start(+a: Nat, +b: Nat, k: Nat, +pick: S.Cell) -> P.Player:
   P.Player{S.serve(corner(), Nil{}, S.spawn(width(a), height(b), pick, [corner()])),
-    zigzag(1n+a, 1n+b), k}
+    P.Cycle{zigzag(1n+a, 1n+b)}, k}

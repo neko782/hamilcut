@@ -11,17 +11,18 @@ import ./run.bend as R
 
 # The invariant
 # -------------
-# While playing, the plan closes the snake into a Hamiltonian cycle and the
-# apple is on a free cell. A won game has no free cell. A dead one is not sound.
+# While playing, the route is a certificate and the apple is on a free cell. The
+# certificate closes the snake into a Hamiltonian cycle, either now or after a
+# legal walk to the apple. A won game has no free cell. A dead one is not sound.
 
 def sound(+w: Nat, +h: Nat, k: Nat, s: P.Player) -> Bool:
-  P.Player{game, +plan, patience} = s
+  P.Player{game, +route, patience} = s
   match game:
     case S.Playing{+head, +body, +apple}:
-      P.cert(w, h, head, body, plan)
+      P.valid(w, h, head, body, apple, route)
         && (S.free(w, h, apple, head <> body)
         && (Nat.is_le(patience, k)
-        && Nat.is_le(List.length(&2, S.Cell, plan), Nat.mul(h, w))))
+        && P.small(Nat.mul(h, w), route)))
     case S.Won{snake}:
       Maybe.is_none(&2, S.Cell, S.first_free(h, w, snake))
     case S.Dead{}:

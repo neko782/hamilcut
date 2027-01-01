@@ -1,15 +1,26 @@
-# The player. It owns a certificate: `plan`, the cells off the snake in an
-# order that closes the snake into a Hamiltonian cycle
-#   head -> plan -> tail tip -> ... -> neck -> head.
-# Every move comes from `step`, which takes advice from anyone but acts on a
-# piece of advice only after `certified` has checked the cycle it leads to.
+# The player. It owns a certificate, its `route`, which is one of two things:
+#
+#   Cycle  the cells off the snake, in an order that closes the snake into a
+#          Hamiltonian cycle: head -> loop -> tail tip -> ... -> neck -> head
+#   Walk   a walk that ends at the apple and is legal all the way, and the loop
+#          that closes the snake into a Hamiltonian cycle once it is there
+#
+# On a walk there need not be a cycle yet: the walk may use cells the tail will
+# have left by then. Every move comes from `step`, which takes advice from
+# anyone but acts on a piece of advice only after `certified` has checked the
+# route it leads to.
 
 import Base
 import ./SPEC.bend as S
 
-# Advice: go to `to`, and hold `plan` as the certificate afterwards.
+# The walk goes to `next` and then along `rest`.
+type Route is Data:
+  Cycle{loop: List<&2, S.Cell>}
+  Walk{next: S.Cell, rest: List<&2, S.Cell>, loop: List<&2, S.Cell>}
+
+# Advice: go to `to`, and hold `route` as the certificate afterwards.
 type Hint is Data:
-  Hint{to: S.Cell, plan: List<&2, S.Cell>}
+  Hint{to: S.Cell, route: Route}
 
 # What the outside world supplies on one move: advice for the player, best
 # first, and where the next apple should go if this move eats.
@@ -18,7 +29,7 @@ type Turn is Data:
 
 # patience: how many more moves may follow advice before the next apple
 type Player is Data:
-  Player{game: S.Game, plan: List<&2, S.Cell>, patience: Nat}
+  Player{game: S.Game, route: Route, patience: Nat}
 
 # The certificate checker
 # -----------------------
@@ -80,10 +91,57 @@ def cert(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +plan: List<&
     && (each(h, w, head <> body, plan)
     && (all_on(w, h, head <> body) && all_on(w, h, plan))))
 
+# A walk from head to x and on along xs, by the rules of the game. Only its last
+# cell is the apple, and there `loop` closes the snake into a cycle.
+def walk(xs: List<&2, S.Cell>, +x: S.Cell, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +loop: List<&2, S.Cell>) -> Bool:
+  match xs:
+    case Nil{}:
+      S.same(x, apple)
+        && (S.legal(w, h, head, x, head <> body)
+        && cert(w, h, x, head <> body, loop))
+    case y <> t:
+      Bool.not(S.same(x, apple))
+        && (S.legal(w, h, head, x, S.front(body, head))
+        && walk(t, y, w, h, x, S.front(body, head), apple, loop))
+
+def valid(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, route: Route) -> Bool:
+  match route:
+    case Cycle{loop}:
+      cert(w, h, head, body, loop)
+    case Walk{next, rest, loop}:
+      walk(rest, next, w, h, head, body, apple, loop)
+
+# the same for the snake that just moved to `to`. After eating only a cycle will
+# do, as nobody knows where the next apple is.
+def after(eats: Bool, route: Route, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +to: S.Cell) -> Bool:
+  match eats route:
+    case True{} Cycle{loop}:
+      cert(w, h, to, head <> body, loop)
+    case True{} Walk{next, rest, loop}:
+      False{}
+    case False{} r:
+      valid(w, h, to, S.front(body, head), apple, r)
+
+# how many cells are off the snake
+def spare(route: Route) -> Nat:
+  match route:
+    case Cycle{loop}:
+      List.length(&2, S.Cell, loop)
+    case Walk{next, rest, loop}:
+      1n+List.length(&2, S.Cell, loop)
+
+# neither the walk nor the loop has more than n cells
+def small(+n: Nat, route: Route) -> Bool:
+  match route:
+    case Cycle{loop}:
+      Nat.is_le(List.length(&2, S.Cell, loop), n)
+    case Walk{next, rest, loop}:
+      Nat.is_le(1n+List.length(&2, S.Cell, rest), n) && Nat.is_le(List.length(&2, S.Cell, loop), n)
+
 # Moving
 # ------
 
-# the plan after following it for one step: the first cell became the head,
+# the loop after following it for one step: the first cell became the head,
 # and unless the snake grew, its tail tip joins at the end
 def advance(eats: Bool, t: List<&2, S.Cell>, tip: S.Cell) -> List<&2, S.Cell>:
   match eats:
@@ -93,29 +151,34 @@ def advance(eats: Bool, t: List<&2, S.Cell>, tip: S.Cell) -> List<&2, S.Cell>:
       List.append(&2, S.Cell, t, [tip])
 
 # The next step along the certificate, always available.
-def follow(+head: S.Cell, body: List<&2, S.Cell>, +apple: S.Cell, plan: List<&2, S.Cell>) -> Hint:
-  match plan:
-    case Nil{}:
-      Hint{head, Nil{}}
-    case +x <> t:
-      Hint{x, advance(S.same(x, apple), t, last(body, head))}
+def follow(+head: S.Cell, body: List<&2, S.Cell>, +apple: S.Cell, route: Route) -> Hint:
+  match route:
+    case Cycle{Nil{}}:
+      Hint{head, Cycle{Nil{}}}
+    case Cycle{+x <> t}:
+      Hint{x, Cycle{advance(S.same(x, apple), t, last(body, head))}}
+    case Walk{x, Nil{}, loop}:
+      Hint{x, Cycle{loop}}
+    case Walk{x, y <> t, loop}:
+      Hint{x, Walk{y, t, loop}}
 
-# how long the plan must be after moving to `to`
-def room(eats: Bool, plan: List<&2, S.Cell>) -> Nat:
-  match eats plan:
-    case True{} x <> t:
-      List.length(&2, S.Cell, t)
-    case _ p:
-      List.length(&2, S.Cell, p)
+# how many cells must be off the snake after a move, if n are now
+def room(eats: Bool, n: Nat) -> Nat:
+  match eats:
+    case True{}:
+      S.pred(n)
+    case False{}:
+      n
 
-# May we act on this hint? Only if it holds a certificate for the snake as it
-# will be after the move.
-def certified(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, plan: List<&2, S.Cell>, hint: Hint) -> Bool:
+# May we act on this hint? Only if the move is legal and the hint holds a
+# certificate for the snake as it will be after it.
+def certified(+w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, route: Route, hint: Hint) -> Bool:
   Hint{+to, +next} = hint
   +eats = S.same(to, apple)
-  S.touch(head, to)
-    && (Nat.is_eq(List.length(&2, S.Cell, next), room(eats, plan))
-    && cert(w, h, to, S.kept(eats, head, body), next))
+  S.legal(w, h, head, to, S.kept(eats, head, body))
+    && (Nat.is_eq(spare(next), room(eats, spare(route)))
+    && (small(Nat.mul(h, w), next)
+    && after(eats, next, w, h, head, body, apple, to)))
 
 def choose.if(hint: Hint, rest: Unit -> Hint, ok: Bool) -> Hint:
   match ok:
@@ -125,21 +188,21 @@ def choose.if(hint: Hint, rest: Unit -> Hint, ok: Bool) -> Hint:
       rest(Unit{})
 
 # the first certified hint, or else the next step along the certificate
-def choose(hints: List<&2, Hint>, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +plan: List<&2, S.Cell>) -> Hint:
+def choose(hints: List<&2, Hint>, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, +route: Route) -> Hint:
   match hints:
     case Nil{}:
-      follow(head, body, apple, plan)
+      follow(head, body, apple, route)
     case +hint <> t:
-      choose.if(hint, u => choose(t, w, h, head, body, apple, plan),
-        certified(w, h, head, body, apple, plan, hint))
+      choose.if(hint, u => choose(t, w, h, head, body, apple, route),
+        certified(w, h, head, body, apple, route, hint))
 
 # out of patience: ignore all advice
-def decide(patience: Nat, w: Nat, h: Nat, head: S.Cell, body: List<&2, S.Cell>, apple: S.Cell, plan: List<&2, S.Cell>, hints: List<&2, Hint>) -> Hint:
+def decide(patience: Nat, w: Nat, h: Nat, head: S.Cell, body: List<&2, S.Cell>, apple: S.Cell, route: Route, hints: List<&2, Hint>) -> Hint:
   match patience:
     case 0n:
-      follow(head, body, apple, plan)
+      follow(head, body, apple, route)
     case 1n+p:
-      choose(hints, w, h, head, body, apple, plan)
+      choose(hints, w, h, head, body, apple, route)
 
 # an apple restores all patience, any other move costs one
 def rested(eats: Bool, +k: Nat, patience: Nat) -> Nat:
@@ -159,18 +222,18 @@ def act(+w: Nat, +h: Nat, +k: Nat, pick: S.Cell, +head: S.Cell, +body: List<&2, 
 # One move of the verified player. This is the function the game runs.
 def step(+w: Nat, +h: Nat, +k: Nat, turn: Turn, s: Player) -> Player:
   Turn{hints, pick} = turn
-  Player{game, plan, +patience} = s
+  Player{game, route, +patience} = s
   match game:
     case S.Playing{+head, +body, +apple}:
       act(w, h, k, pick, head, body, apple, patience,
-        decide(patience, w, h, head, body, apple, plan, hints))
+        decide(patience, w, h, head, body, apple, route, hints))
     case S.Won{s}:
-      Player{S.Won{s}, plan, patience}
+      Player{S.Won{s}, route, patience}
     case S.Dead{}:
-      Player{S.Dead{}, plan, patience}
+      Player{S.Dead{}, route, patience}
 
 def game(s: Player) -> S.Game:
-  Player{g, plan, patience} = s
+  Player{g, route, patience} = s
   g
 
 # Whole games

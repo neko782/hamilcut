@@ -49,22 +49,35 @@ def equal(xs: List<&2, S.Cell>, ys: List<&2, S.Cell>) -> Bool:
     case _ _:
       False{}
 
-def head_is(xs: List<&2, S.Cell>, g: S.Game) -> Bool:
-  match xs g:
-    case x <> t S.Playing{head, body, apple}:
-      S.same(x, head)
-    case x <> t S.Won{head <> body}:
-      S.same(x, head)
+def same_route(a: P.Route, b: P.Route) -> Bool:
+  match a b:
+    case P.Cycle{x} P.Cycle{y}:
+      equal(x, y)
+    case P.Walk{a1, a2, a3} P.Walk{b1, b2, b3}:
+      S.same(a1, b1) && (equal(a2, b2) && equal(a3, b3))
     case _ _:
       False{}
 
-def plan_of(s: P.Player) -> List<&2, S.Cell>:
-  P.Player{game, plan, patience} = s
-  plan
+def head_is(x: S.Cell, g: S.Game) -> Bool:
+  match g:
+    case S.Playing{head, body, apple}:
+      S.same(x, head)
+    case S.Won{head <> body}:
+      S.same(x, head)
+    case _:
+      False{}
 
-def followed(h: P.Hint) -> List<&2, S.Cell>:
-  P.Hint{to, plan} = h
-  plan
+def route_of(s: P.Player) -> P.Route:
+  P.Player{game, route, patience} = s
+  route
+
+def to_of(h: P.Hint) -> S.Cell:
+  P.Hint{to, route} = h
+  to
+
+def followed(h: P.Hint) -> P.Route:
+  P.Hint{to, route} = h
+  route
 
 def playing(g: S.Game) -> Bool:
   match g:
@@ -82,10 +95,11 @@ def victory(g: S.Game) -> Bool:
 
 def note(+area: U32, before: P.Player, +after: P.Player, +since: U32, st: Stats) -> Stats:
   match before:
-    case P.Player{S.Playing{+head, +body, +apple}, +plan, +patience}:
+    case P.Player{S.Playing{+head, +body, +apple}, +route, +patience}:
       Stats{won, moves, left, reshaped, forced, worst, eighths} = st
-      +to = head_is(plan, P.game(after))
-      +same = equal(followed(P.follow(head, body, apple, plan)), plan_of(after))
+      +next = P.follow(head, body, apple, route)
+      +to = head_is(to_of(next), P.game(after))
+      +same = same_route(followed(next), route_of(after))
       Stats{(won + Bool.to_u32(victory(P.game(after))) : U32), (moves + 1 : U32), (left + Bool.to_u32(Bool.not(to)) : U32),
         (reshaped + Bool.to_u32(Bool.not(to && same)) : U32), (forced + Bool.to_u32(Nat.is_eq(patience, 0n)) : U32),
         U32.max(worst, since), bump_at(eighths, U32.to_nat((U32.from_nat(List.length(&2, S.Cell, body)) * 8 / (area - 1) : U32)))}

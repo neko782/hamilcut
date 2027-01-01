@@ -3,11 +3,17 @@
 A Snake player written in [Bend 2](https://github.com/bendlang/bend) that is
 proven to always win without just tracing a fixed Hamiltonian cycle.
 
-The player goes for the apple however it likes. A move is only allowed if some
-Hamiltonian cycle still contains the whole snake as one contiguous stretch.
-That cycle is a safety certificate, not a route, and can change on every move.
-If the snake goes too long without eating, it follows the current certificate
-until it does.
+The player goes for the apple however it likes, as long as it holds a
+certificate that it can still win. That is either:
+
+- a Hamiltonian cycle that contains the whole snake as one contiguous stretch, or
+- a walk to the apple that breaks no rule on the way, and such a cycle for the
+  moment the snake gets there.
+
+With a walk there need not be a cycle yet: the snake may plan to go right through
+its own body, where the tail will have left by then. The certificate can change
+on every move. If the snake goes too long without eating, it follows the current
+certificate until it does.
 
 ## Run it
 
@@ -21,7 +27,8 @@ bend stats.bend -o stats && ./stats           # compare with plain cycle followi
 ./stats 8 8 6                                 # columns, rows, log2 of the number of games
 ```
 
-The window shows the snake, the apple and the certificate as a faint line.
+The window shows the snake, the apple and the certificate as a faint line, with
+the way to the apple a little brighter.
 
 | Key | |
 | --- | --- |
@@ -76,10 +83,10 @@ No `@unsafe`, `def f?` or axiom is used anywhere.
 | | plain cycle following | with the advisor |
 | --- | --- | --- |
 | games won | 32 of 32 | 32 of 32 |
-| moves per game | 16295 | 5334 |
-| moves per apple | 63.9 | 20.9 |
-| most moves for one apple | 251 | 151 |
-| moves that left the previous certificate | 0% | 1.6% |
+| moves per game | 16343 | 4757 |
+| moves per apple | 64.0 | 18.6 |
+| most moves for one apple | 252 | 106 |
+| moves that left the previous certificate | 0% | 1.7% |
 | moves that reshaped the certificate | 0% | 5.1% |
 | moves forced by the fallback | 0 | 0 |
 
@@ -87,8 +94,8 @@ Moves per apple while the snake fills each eighth of the board:
 
 | | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| plain | 117.7 | 101.1 | 88.9 | 71.9 | 57.0 | 41.1 | 24.9 | 8.2 |
-| advisor | 14.9 | 21.1 | 26.6 | 28.5 | 27.8 | 23.8 | 17.1 | 7.0 |
+| plain | 118.4 | 104.7 | 89.5 | 71.9 | 56.1 | 39.8 | 24.0 | 7.9 |
+| advisor | 13.4 | 18.6 | 24.5 | 25.0 | 24.5 | 19.9 | 16.1 | 6.8 |
 
 "Left" counts moves that went to a different cell than the certificate of the
 move before. It is low because one change usually redraws the whole way to the
@@ -103,20 +110,25 @@ left, and both players mostly chase their tail.
 | `LAWS.bend` | the claims |
 | `player.bend` | the certificate checker and the verified `step` |
 | `board.bend` | the opening position and its zigzag cycle |
-| `advisor.bend` | untrusted: looks for cycles that reach the apple sooner |
+| `advisor.bend` | untrusted: looks for routes that reach the apple sooner |
 | `run.bend` | player, advisor and random apples together |
 | `main.bend`, `view.bend` | the window |
 | `stats.bend` | the benchmark |
 | `PROOF.bend` | the proofs, with their lemmas in `KIT`, `STEP`, `SPAWN`, `PROGRESS` and `ZIGZAG` |
 
-Each move the advisor makes up to 3000 small random edits to the cycle: where
-two steps of it run side by side, it joins them the other way. That either turns
-a stretch of the cycle around, or cuts off a loop that is merged back in
-elsewhere. Edits may make the way to the apple slightly longer for a while, and
-the best cycle found is the advice. The player checks that cycle from scratch and
-ignores it if anything is wrong. Following the current cycle one step is proven
-to always pass that check.
+Each move the advisor makes up to three searches of 3000 small random edits to
+the cycle: where two steps of it run side by side, it joins them the other way.
+That either turns a stretch of the cycle around, or cuts off a loop that is
+merged back in elsewhere. Tail cells that will be empty in time may be used like
+free ones. Edits may make the way to the apple slightly longer for a while, and
+the best route found is the advice.
 
-The proof counts moves. Patience plus the length of the plan, or the distance to
-the apple once patience is out, drops with every move that does not eat. Every
-apple shortens the plan by one cell.
+The player checks that route from scratch and ignores it if anything is wrong. It
+plays the walk through by the rules of the game, one step at a time, and checks
+the whole cycle at the end. Following the current route one step is proven to
+always pass that check.
+
+The proof counts moves. Every move that does not eat uses up patience or, once
+that is out, brings the snake one step closer to the apple along its route, and no
+route to an apple is longer than the board has cells. Every apple leaves one cell
+less to fill.

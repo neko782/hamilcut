@@ -1,5 +1,6 @@
 # The picture: the snake, the apple, and the certificate as a faint line
-# underneath. 16 x 16 cells of 64 pixels.
+# underneath: the way to the apple a little brighter, and the cycle for when the
+# snake is there. 16 x 16 cells of 64 pixels.
 
 import Base
 import ./SPEC.bend as S
@@ -42,31 +43,27 @@ def ways(xs: List<&2, U32>, +prev: U32, +end: U32, +i: U32, t: A.Tree) -> A.Tree
       ways(r, x, end, (i + 1 : U32),
         A.set(12n, t, x, ((way(x, prev) .|. way(x, first(r, end))) .|. (i * 16) : U32)))
 
-def codes(xs: List<&2, S.Cell>) -> List<&2, U32>:
-  match xs:
-    case Nil{}:
-      Nil{}
-    case c <> t:
-      A.code(c) <> codes(t)
-
-# loop: ways along the certificate. snake: ways along the snake, places from 1
+# loop: ways along the cycle. walk: ways from the head to the apple. snake: ways along the snake, places from 1
 type Scene is Data:
-  Scene{loop: A.Tree, snake: A.Tree, size: U32, apple: U32}
+  Scene{loop: A.Tree, walk: A.Tree, snake: A.Tree, size: U32, apple: U32}
 
-def scene.of(+head: U32, +body: List<&2, U32>, plan: List<&2, U32>, apple: U32) -> Scene:
-  +rest = List.append(&2, U32, plan, List.reverse(&2, U32, body))
-  Scene{ways(head <> rest, Maybe.default(&2, U32, List.last(&2, U32, rest), head), head, 0, A.Tip{}),
+def scene.of(+head: U32, +body: List<&2, U32>, +cycle: List<&2, U32>, +apple: U32) -> Scene:
+  Scene{ways(cycle, Maybe.default(&2, U32, List.last(&2, U32, cycle), head), head, 0, A.Tip{}),
+    ways(List.take(&2, U32, cycle, 1n+U32.to_nat(A.find(cycle, apple, 0))), A.none(), A.none(), 0, A.Tip{}),
     ways(head <> body, A.none(), A.none(), 1, A.Tip{}),
     U32.from_nat(List.length(&2, U32, body)), apple}
 
+def won(+head: U32, +body: List<&2, U32>) -> Scene:
+  Scene{A.Tip{}, A.Tip{}, ways(head <> body, A.none(), A.none(), 1, A.Tip{}), U32.from_nat(List.length(&2, U32, body)), A.none()}
+
 def scene(s: P.Player) -> Scene:
   match s:
-    case P.Player{S.Playing{head, body, apple}, plan, patience}:
-      scene.of(A.code(head), codes(body), codes(plan), A.code(apple))
-    case P.Player{S.Won{head <> body}, plan, patience}:
-      scene.of(A.code(head), codes(body), Nil{}, A.none())
+    case P.Player{S.Playing{+head, +body, apple}, route, patience}:
+      scene.of(A.code(head), A.codes(body), A.round(A.code(head), A.codes(body), route), A.code(apple))
+    case P.Player{S.Won{+head <> +body}, route, patience}:
+      won(A.code(head), A.codes(body))
     case _:
-      Scene{A.Tip{}, A.Tip{}, 0, A.none()}
+      Scene{A.Tip{}, A.Tip{}, A.Tip{}, 0, A.none()}
 
 # One cell
 # --------
@@ -122,12 +119,13 @@ def snake_boxes(here: Bool, +v: U32, +n: U32, rest: List<&2, Box>) -> List<&2, B
     case False{}:
       rest
 
-def loop_boxes(show: Bool, here: Bool, +v: U32) -> List<&2, Box>:
-  match show here:
-    case True{} True{}:
-      stroke((v .&. 15 : U32), 29, 35, 3951190, Nil{})
-    case _ _:
-      Nil{}
+# v: the ways of a cell, or none()
+def line(show: Bool, +v: U32, color: U32, rest: List<&2, Box>) -> List<&2, Box>:
+  match show:
+    case True{}:
+      stroke(Bool.pick(U32, U32.is_eq(v, A.none()), 0, (v .&. 15 : U32)), 29, 35, color, rest)
+    case False{}:
+      rest
 
 def apple_boxes(here: Bool, rest: List<&2, Box>) -> List<&2, Box>:
   match here:
@@ -136,12 +134,11 @@ def apple_boxes(here: Bool, rest: List<&2, Box>) -> List<&2, Box>:
     case False{}:
       rest
 
-def boxes(s: Scene, +c: U32, show: Bool) -> List<&2, Box>:
-  Scene{loop, snake, size, apple} = s
+def boxes(s: Scene, +c: U32, +show: Bool) -> List<&2, Box>:
+  Scene{loop, walk, snake, size, apple} = s
   +v = A.get(12n, snake, c)
-  +l = A.get(12n, loop, c)
   apple_boxes(U32.is_eq(c, apple),
-    snake_boxes(U32.is_ne(v, A.none()), v, size, loop_boxes(show, U32.is_ne(l, A.none()), l)))
+    snake_boxes(U32.is_ne(v, A.none()), v, size, line(show, A.get(12n, walk, c), 7769258, line(show, A.get(12n, loop, c), 3951190, Nil{}))))
 
 # Quadtrees
 # ---------

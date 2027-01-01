@@ -25,20 +25,29 @@ def index(xs: List<&2, S.Cell>, +a: S.Cell) -> Nat:
 def len(xs: List<&2, S.Cell>) -> Nat:
   List.length(&2, S.Cell, xs)
 
-# moves before this apple is eaten, at most
-def budget(patience: Nat, apple: S.Cell, plan: List<&2, S.Cell>) -> Nat:
+# moves along the route before the one that eats a
+def left(route: P.Route, +a: S.Cell) -> Nat:
+  match route:
+    case P.Cycle{loop}:
+      index(loop, a)
+    case P.Walk{next, rest, loop}:
+      len(rest)
+
+# Moves before this apple is eaten, at most. lap bounds the moves along any
+# route: it is the number of cells of the board.
+def budget(lap: Nat, patience: Nat, apple: S.Cell, route: P.Route) -> Nat:
   match patience:
     case 0n:
-      1n+index(plan, apple)
+      1n+left(route, apple)
     case 1n+p:
-      1n+Nat.add(p, len(plan))
+      1n+Nat.add(p, lap)
 
 # moves before the game is won, at most; bar bounds the later apples
-def need(bar: Nat, s: P.Player) -> Nat:
-  P.Player{game, +plan, patience} = s
+def need(lap: Nat, bar: Nat, s: P.Player) -> Nat:
+  P.Player{game, +route, patience} = s
   match game:
     case S.Playing{head, body, apple}:
-      Nat.add(budget(patience, apple, plan), Nat.mul(S.pred(len(plan)), bar))
+      Nat.add(budget(lap, patience, apple, route), Nat.mul(S.pred(P.spare(route)), bar))
     case S.Won{x}:
       0n
     case S.Dead{}:
@@ -78,12 +87,32 @@ def index_snoc(xs: List<&2, S.Cell>, +a: S.Cell, +tip: S.Cell, i: S.T(Nat.is_eq(
     case +x <> +t:
       index_snoc.if(S.same(x, a), a, t, index(t, a), index(List.append(&2, S.Cell, t, [tip]), a), i, j => index_snoc(t, a, tip, j))
 
+# A certified route is short, and is not empty
+# ------------------------------------------
+
+def left_lt(route: P.Route, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell,
+  v: S.T(P.valid(w, h, head, body, apple, route)), f: S.T(S.free(w, h, apple, head <> body)), l: S.T(P.small(Nat.mul(h, w), route)))
+  -> S.T(Nat.is_le(1n+left(route, apple), Nat.mul(h, w))):
+  match route:
+    case P.Cycle{+loop}:
+      K.le_trans(1n+index(loop, apple), len(loop), Nat.mul(h, w), index_lt(loop, apple, Q.in_plan(w, h, head, body, apple, loop, v, f)), l)
+    case P.Walk{next, +rest, +loop}:
+      K.and_l(Nat.is_le(1n+len(rest), Nat.mul(h, w)), Nat.is_le(len(loop), Nat.mul(h, w)), l)
+
+def spare_pos(route: P.Route, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell,
+  v: S.T(P.valid(w, h, head, body, apple, route)), f: S.T(S.free(w, h, apple, head <> body))) -> S.T(Nat.is_le(1n, P.spare(route))):
+  match route:
+    case P.Cycle{+loop}:
+      K.le_trans(1n, 1n+index(loop, apple), len(loop), K.le_zero(index(loop, apple)), index_lt(loop, apple, Q.in_plan(w, h, head, body, apple, loop, v, f)))
+    case P.Walk{next, rest, +loop}:
+      K.le_zero(len(loop))
+
 # A move that does not eat lowers the budget
 # ------------------------------------------
 
-def less(+apple: S.Cell, plan: List<&2, S.Cell>, hint: P.Hint) -> Bool:
+def less(+apple: S.Cell, route: P.Route, hint: P.Hint) -> Bool:
   P.Hint{to, next} = hint
-  S.same(to, apple) || Nat.is_le(1n+budget(0n, apple, next), budget(0n, apple, plan))
+  S.same(to, apple) || Nat.is_le(2n+left(next, apple), 1n+left(route, apple))
 
 def less_follow.if(hit: Bool, +apple: S.Cell, +t: List<&2, S.Cell>, +tip: S.Cell, +i: S.T(Nat.is_eq(S.bump(hit, S.count(apple, t)), 1n)))
   -> S.T(hit || Nat.is_le(2n+index(P.advance(hit, t, tip), apple), 1n+index.if(hit, index(t, apple)))):
@@ -94,36 +123,33 @@ def less_follow.if(hit: Bool, +apple: S.Cell, +t: List<&2, S.Cell>, +tip: S.Cell
       %index_snoc(t, apple, tip, i) : S.T(Nat.is_le(_, index(t, apple)))
       K.le_refl(index(t, apple))
 
-def less_follow(plan: List<&2, S.Cell>, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell, i: S.T(Nat.is_eq(S.count(apple, plan), 1n)))
-  -> S.T(less(apple, plan, P.follow(head, body, apple, plan))):
-  match plan:
-    case Nil{}:
-      Empty.absurd(S.T(less(apple, Nil{}, P.Hint{head, Nil{}})), i)
-    case +n <> +t:
-      less_follow.if(S.same(n, apple), apple, t, P.last(body, head), i)
+def less_follow(route: P.Route, +w: Nat, +h: Nat, +head: S.Cell, +body: List<&2, S.Cell>, +apple: S.Cell,
+  v: S.T(P.valid(w, h, head, body, apple, route)), f: S.T(S.free(w, h, apple, head <> body)))
+  -> S.T(less(apple, route, P.follow(head, body, apple, route))):
+  match route:
+    case P.Cycle{Nil{}}:
+      Empty.absurd(S.T(less(apple, P.Cycle{Nil{}}, P.Hint{head, P.Cycle{Nil{}}})), Q.in_plan(w, h, head, body, apple, Nil{}, v, f))
+    case P.Cycle{+n <> +t}:
+      less_follow.if(S.same(n, apple), apple, t, P.last(body, head), Q.in_plan(w, h, head, body, apple, n <> t, v, f))
+    case P.Walk{+x, Nil{}, +loop}:
+      K.or_l(S.same(x, apple), Nat.is_le(2n+index(loop, apple), 1n),
+        K.and_l(S.same(x, apple), S.legal(w, h, head, x, head <> body) && P.cert(w, h, x, head <> body, loop), v))
+    case P.Walk{+x, +y <> +t, loop}:
+      K.or_r(S.same(x, apple), Nat.is_le(len(t), len(t)), K.le_refl(len(t)))
 
-# the budget after a move that does not eat, when advice was allowed
-def free_less(p: Nat, +apple: S.Cell, +next: List<&2, S.Cell>, i: S.T(Nat.is_eq(S.count(apple, next), 1n)))
-  -> S.T(Nat.is_le(budget(p, apple, next), Nat.add(p, len(next)))):
-  match p:
-    case 0n:
-      index_lt(next, apple, i)
-    case 1n+q:
-      K.le_refl(Nat.add(q, len(next)))
-
-# a fresh apple costs at most one bar
-def budget_bar(k: Nat, +apple: S.Cell, +plan: List<&2, S.Cell>, +n: Nat, i: S.T(Nat.is_eq(S.count(apple, plan), 1n)), +l: S.T(Nat.is_le(len(plan), n)))
-  -> S.T(Nat.is_le(budget(k, apple, plan), Nat.add(k, n))):
+# a fresh apple costs at most one bar, and so does any other
+def budget_bar(k: Nat, +lap: Nat, +apple: S.Cell, +route: P.Route, l: S.T(Nat.is_le(1n+left(route, apple), lap)))
+  -> S.T(Nat.is_le(budget(lap, k, apple, route), Nat.add(k, lap))):
   match k:
     case 0n:
-      K.le_trans(1n+index(plan, apple), len(plan), n, index_lt(plan, apple, i), l)
+      l
     case 1n+p:
-      K.le_add2(p, len(plan), n, l)
+      K.le_refl(Nat.add(p, lap))
 
 # budgets are never zero
-def budget_pos(patience: Nat, +apple: S.Cell, +plan: List<&2, S.Cell>, +y: Nat) -> S.T(Nat.is_le(1n+y, Nat.add(budget(patience, apple, plan), y))):
+def budget_pos(patience: Nat, +lap: Nat, +apple: S.Cell, +route: P.Route, +y: Nat) -> S.T(Nat.is_le(1n+y, Nat.add(budget(lap, patience, apple, route), y))):
   match patience:
     case 0n:
-      K.le_add_l(index(plan, apple), y)
+      K.le_add_l(left(route, apple), y)
     case 1n+p:
-      K.le_add_l(Nat.add(p, len(plan)), y)
+      K.le_add_l(Nat.add(p, lap), y)

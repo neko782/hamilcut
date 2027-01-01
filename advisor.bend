@@ -1,17 +1,20 @@
-# Style, not safety. The advisor looks for a certificate that reaches the apple
-# sooner and hands it to the player as a hint. Nothing in here is trusted or
-# proven: the player checks every hint, and bad advice only costs style.
+# Style, not safety. The advisor looks for a route that reaches the apple sooner
+# and hands it to the player as a hint. Nothing in here is trusted or proven: the
+# player checks every hint, and bad advice only costs style.
 #
-# It works on the path head -> plan -> tail tip, whose two ends stay put, and
-# makes thousands of small random edits. Each starts from two steps of the path
-# that run side by side, a-b and c-d, and joins them the other way, a-c and b-d:
+# It works on one cycle through the whole board: the head, the way to the apple,
+# the rest of the loop, and the body from the tail on. The body is where it will
+# be once the snake is at the apple, so tail cells that will be empty by then may
+# be used like free ones. The search makes thousands of small random edits. Each
+# starts from two steps of the cycle that run side by side, a-b and c-d, and joins
+# them the other way, a-c and b-d:
 #
 #     a - b        a   b
 #              =>  |   |
 #     c - d        c   d
 #
-# If the path runs through both in the same direction, this turns the stretch
-# between them around, and it is a path again. Otherwise it cuts the stretch off
+# If the cycle runs through both in the same direction, this turns the stretch
+# between them around, and it is a cycle again. Otherwise it cuts the stretch off
 # as a loop, which is then merged back in where it runs beside the rest.
 #
 # An edit may make the way to the apple a little longer than the best way so
@@ -31,12 +34,12 @@ def code(c: S.Cell) -> U32:
 def cell(+n: U32) -> S.Cell:
   S.Cell{U32.to_nat((n % 64 : U32)), U32.to_nat((n / 64 : U32))}
 
-def codes(xs: List<&2, S.Cell>, end: U32) -> List<&2, U32>:
+def codes(xs: List<&2, S.Cell>) -> List<&2, U32>:
   match xs:
     case Nil{}:
-      [end]
+      Nil{}
     case c <> t:
-      code(c) <> codes(t, end)
+      code(c) <> codes(t)
 
 def none() -> U32:
   4294967295
@@ -86,8 +89,10 @@ def set(d: Nat, t: Tree, +k: U32, v: U32) -> Tree:
 # The path
 # --------
 
-# One array, changed in place: the place of cell c at c, and the cell at place i
-# at 4096 + i. A cell that is not on the path is at place none().
+# One array, changed in place: the place of cell c at c, the cell at place i at
+# 4096 + i, and at 8192 + c how many moves it takes the tail to leave c, or
+# none() if c is free. A cell that is not on the path is at place none(). The path is the
+# part of the cycle that may change; its two ends stay put.
 
 def slots() -> U32:
   4096
@@ -102,8 +107,17 @@ def put.cells(xs: List<&2, U32>, +i: U32, a: Array<U32>) -> Array<U32>:
       b = put.cells(t, (i + 1 : U32), a)
       b[c] <- i
 
-def load(xs: List<&2, U32>) -> Array<U32>:
-  put.cells(xs, 0, [none() : U32*8192n])
+def put.tail(tail: List<&2, U32>, +i: U32, a: Array<U32>) -> Array<U32>:
+  match tail:
+    case Nil{}:
+      a
+    case c <> t:
+      a[(8192 + c : U32)] <- i
+      put.tail(t, (i + 1 : U32), a)
+
+# tail: the snake from its tail tip to its neck
+def load(xs: List<&2, U32>, tail: List<&2, U32>) -> Array<U32>:
+  put.cells(xs, 0, put.tail(tail, 1, [none() : U32*16384n]))
 
 # the first n cells, before acc; r is the array and the last of them
 def save(n: Nat, r: Array<U32> & U32, acc: List<&2, U32>) -> Array<U32> & List<&2, U32>:
@@ -222,12 +236,12 @@ def probe.y(r: Array<U32> & U32, +x: U32, +side: Bool, +ap: U32, +limit: U32, +l
   (a, +y) = r
   probe.p(a[beside(side, x, y)], beside(side, y, x), ap, limit, lo, hi, u)
 
-def round(+u: U32, +lo: U32, +hi: U32) -> U32:
+def onward(+u: U32, +lo: U32, +hi: U32) -> U32:
   Bool.pick(U32, U32.is_eq(u, hi), lo, (u + 1 : U32))
 
 def probe.x(r: Array<U32> & U32, +side: Bool, +ap: U32, +limit: U32, +lo: U32, +hi: U32, +u: U32) -> Probe:
   (a, x) = r
-  probe.y(a[(slots() + round(u, lo, hi) : U32)], x, side, ap, limit, lo, hi, u)
+  probe.y(a[(slots() + onward(u, lo, hi) : U32)], x, side, ap, limit, lo, hi, u)
 
 def probe(a: Array<U32>, +side: Bool, +ap: U32, +limit: U32, +lo: U32, +hi: U32, +u: U32) -> Probe:
   probe.x(a[(slots() + u : U32)], side, ap, limit, lo, hi, u)
@@ -239,7 +253,7 @@ def merge(n: Nat, r: Probe, +side: Bool, +ap: U32, +limit: U32, +lo: U32, +hi: U
     case _ Probe{a, True{}, +v, +back}:
       Way{move((v > hi : U32), back, a, lo, hi, u, v), lands(ap, lo, hi, u, v, back)}
     case 1n+p Probe{a, False{}, v, back}:
-      +next = Bool.pick(U32, side, round(u, lo, hi), u)
+      +next = Bool.pick(U32, side, onward(u, lo, hi), u)
       merge(p, probe(a, Bool.not(side), ap, limit, lo, hi, next), Bool.not(side), ap, limit, lo, hi, next)
     case 0n Probe{a, False{}, v, back}:
       Way{a, ap}
@@ -304,6 +318,23 @@ def slack() -> U32:
 def start(+seed: U32, +m: U32, +ap: U32) -> U32:
   (U32.shrn(seed, 2n) % Bool.pick(U32, U32.is_eq((seed .&. 2 : U32), 0), U32.min((ap + 1 : U32), (m - 1 : U32)), (m - 1 : U32)) : U32)
 
+# Is each of the first cells of the path empty by the time the snake gets there?
+def empty.by(r: Array<U32> & U32, +i: U32) -> Array<U32> & Bool:
+  (a, +j) = r
+  (a, U32.is_eq(j, none()) || (j <= i : U32))
+
+def empty.at(r: Array<U32> & U32, +i: U32) -> Array<U32> & Bool:
+  (a, c) = r
+  empty.by(a[(8192 + c : U32)], i)
+
+# r is the answer so far, for the places before i; n more to go
+def empty(n: Nat, r: Array<U32> & Bool, +i: U32) -> Array<U32> & Bool:
+  match n r:
+    case 1n+p Tuple{a, True{}}:
+      empty(p, empty.at(a[(slots() + i : U32)], i), (i + 1 : U32))
+    case _ r2:
+      r2
+
 # a search: the path now, and the best one so far
 type Live is Type:
   Live{a: Array<U32>, ap: U32, best: U32, kept: List<&2, U32>}
@@ -312,41 +343,49 @@ def live(r: Array<U32> & List<&2, U32>, +ap: U32) -> Live:
   (a, xs) = r
   Live{a, ap, ap, xs}
 
-def learn.if(closer: Bool, a: Array<U32>, +m: U32, +ap: U32, best: U32, kept: List<&2, U32>) -> Live:
-  match closer:
-    case True{}:
+def learn.if(r: Array<U32> & Bool, +m: U32, +ap: U32, best: U32, kept: List<&2, U32>) -> Live:
+  match r:
+    case Tuple{a, True{}}:
       live(save(U32.to_nat(m), a[(slots() + m - 1 : U32)], Nil{}), ap)
-    case False{}:
+    case Tuple{a, False{}}:
       Live{a, ap, best, kept}
 
-# keep the path if the apple is sooner on it
-def learn(w: Way, +m: U32, +best: U32, kept: List<&2, U32>) -> Live:
+def learn.look(closer: Bool, a: Array<U32>, +ap: U32) -> Array<U32> & Bool:
+  match closer:
+    case True{}:
+      empty(U32.to_nat(ap), (a, True{}), 1)
+    case False{}:
+      (a, False{})
+
+# Keep the path if the apple is sooner on it and the way there is legal. Not
+# sooner than in `from` moves: the body is set out for a walk that long at least.
+def learn(w: Way, +m: U32, +from: U32, +best: U32, kept: List<&2, U32>) -> Live:
   Way{a, +ap} = w
-  learn.if((ap < best : U32), a, m, ap, best, kept)
+  learn.if(learn.look((ap < best : U32) && (ap >= from : U32), a, ap), m, ap, best, kept)
 
-def result(l: Live) -> List<&2, U32>:
+# the best path, or Nil when it is still the one to start with
+def result(l: Live) -> U32 & List<&2, U32>:
   Live{a, ap, best, kept} = l
-  kept
+  (best, kept)
 
-# one edit, unless the way is straight already
-def attempt(l: Live, +m: U32, +seed: U32) -> Live:
+def attempt(l: Live, +m: U32, +from: U32, +seed: U32) -> Live:
   Live{a, +ap, +best, kept} = l
-  learn(edit(Way{a, ap}, (best + slack() : U32), seed, start(seed, m, ap)), m, best, kept)
+  learn(edit(Way{a, ap}, (best + slack() : U32), seed, start(seed, m, ap)), m, from, best, kept)
 
-def straight(l: Live, +least: U32) -> Live & Bool:
+def enough(l: Live, +from: U32) -> Live & Bool:
   Live{a, ap, +best, kept} = l
-  (Live{a, ap, best, kept}, (best <= least : U32))
+  (Live{a, ap, best, kept}, (best <= from : U32))
 
-# up to n edits. least is the soonest the apple can be
-def search(n: Nat, r: Live & Bool, +m: U32, +least: U32, +seed: U32) -> List<&2, U32>:
+# up to n edits
+def search(n: Nat, r: Live & Bool, +m: U32, +from: U32, +seed: U32) -> U32 & List<&2, U32>:
   match n r:
     case 1n+p Tuple{l, False{}}:
-      search(p, straight(attempt(l, m, seed), least), m, least, random(seed))
+      search(p, enough(attempt(l, m, from, seed), from), m, from, random(seed))
     case _ Tuple{l, _}:
       result(l)
 
-def improve(n: Nat, +m: U32, +ap: U32, +least: U32, +seed: U32, +xs: List<&2, U32>) -> List<&2, U32>:
-  search(n, straight(Live{load(xs), ap, ap, xs}, least), m, least, seed)
+# Searching a position
+# --------------------
 
 # the place of c in xs, which starts at place i
 def find(xs: List<&2, U32>, +c: U32, +i: U32) -> U32:
@@ -356,40 +395,148 @@ def find(xs: List<&2, U32>, +c: U32, +i: U32) -> U32:
     case x <> t:
       Bool.pick(U32, U32.is_eq(x, c), i, find(t, c, (i + 1 : U32)))
 
+# one more than the last place where xs and ys differ, counted from i
+def settled(xs: List<&2, U32>, ys: List<&2, U32>, +i: U32, last: U32) -> U32:
+  match xs ys:
+    case x <> s y <> t:
+      settled(s, t, (i + 1 : U32), Bool.pick(U32, U32.is_eq(x, y), last, (i + 1 : U32)))
+    case _ _:
+      last
+
+# cycle: the head, the way to the apple at place ap, the rest of the loop, the
+# body, and the head again. tail: the snake from its tail tip to its head. From
+# place spare + order on, the cycle and the snake agree.
+type Spot is Data:
+  Spot{cycle: List<&2, U32>, tail: List<&2, U32>, spare: U32, order: U32, ap: U32, least: U32}
+
+def join(a: List<&2, U32>, b: List<&2, U32>) -> List<&2, U32>:
+  List.append(&2, U32, a, b)
+
+def adopt(r: U32 & List<&2, U32>, old: List<&2, U32>, +cycle: List<&2, U32>, +m: U32) -> U32 & List<&2, U32>:
+  match r:
+    case Tuple{best, Nil{}}:
+      (best, old)
+    case Tuple{best, x <> t}:
+      (best, join(x <> t, List.drop(&2, U32, cycle, U32.to_nat(m))))
+
+# search with the body set out for a walk of `from` moves; best is the result of
+# earlier searches
+def improve.from(n: Nat, +s: Spot, +from: U32, +seed: U32, +best: U32, old: List<&2, U32>) -> U32 & List<&2, U32>:
+  Spot{+cycle, +tail, +spare, order, +ap, least} = s
+  +m = (spare + from + 1 : U32)
+  adopt(search(n, enough(Live{load(List.take(&2, U32, cycle, U32.to_nat(m)), tail), ap, best, Nil{}}, from), m, from, seed), old, cycle, m)
+
+# from, as close to what we want as the position allows
+def within(s: Spot, want: U32) -> U32:
+  Spot{cycle, +tail, spare, order, ap, least} = s
+  U32.max(order, U32.min(want, U32.from_nat(List.length(&2, U32, tail))))
+
+def done(s: Spot, +best: U32) -> Bool:
+  Spot{cycle, tail, spare, order, ap, least} = s
+  (best <= least : U32)
+
+def least_of(s: Spot) -> U32:
+  Spot{cycle, tail, spare, order, ap, least} = s
+  least
+
+def halfway(s: Spot, +best: U32) -> U32:
+  ((least_of(s) + best) / 2 : U32)
+
+def nearly(s: Spot, +best: U32) -> U32:
+  U32.max(least_of(s), (best - 2 : U32))
+
+def improve.if(ok: Bool, n: Nat, +s: Spot, want: U32, +seed: U32, +best: U32, old: List<&2, U32>) -> U32 & List<&2, U32>:
+  match ok:
+    case True{}:
+      (best, old)
+    case False{}:
+      improve.from(n, s, within(s, want), seed, best, old)
+
+def improve.last(r: U32 & List<&2, U32>, n: Nat, +s: Spot, +seed: U32) -> U32 & List<&2, U32>:
+  (+best, old) = r
+  improve.if(done(s, best), n, s, nearly(s, best), random(random(seed)), best, old)
+
+def improve.more(r: U32 & List<&2, U32>, +n: Nat, +s: Spot, +seed: U32) -> U32 & List<&2, U32>:
+  (+best, old) = r
+  improve.last(improve.if(done(s, best), n, s, halfway(s, best), random(seed), best, old), n, s, seed)
+
+# The soonest way to the apple found, and the cycle with it. The body is set out
+# for the shortest walk there could be, then for longer ones, which leave more
+# room.
+def improve(+n: Nat, +s: Spot, +seed: U32, +ap: U32) -> U32 & List<&2, U32>:
+  improve.more(improve.if(done(s, ap), n, s, least_of(s), seed, ap, Nil{}), n, s, seed)
+
 # Advice
 # ------
 
-def cells(xs: List<&2, U32>, end: List<&2, S.Cell>) -> List<&2, S.Cell>:
+def cells(xs: List<&2, U32>) -> List<&2, S.Cell>:
   match xs:
     case Nil{}:
-      end
-    case _ <> Nil{}:
-      end
+      Nil{}
     case c <> t:
-      cell(c) <> cells(t, end)
+      cell(c) <> cells(t)
 
-def tip(eats: Bool, c: S.Cell) -> List<&2, S.Cell>:
-  match eats:
-    case True{}:
+# walk: the way to the apple
+def hint(walk: List<&2, U32>, loop: List<&2, S.Cell>) -> List<&2, P.Hint>:
+  match walk:
+    case Nil{}:
       Nil{}
-    case False{}:
-      [c]
+    case x <> Nil{}:
+      [P.Hint{cell(x), P.Cycle{loop}}]
+    case x <> y <> t:
+      [P.Hint{cell(x), P.Walk{cell(y), cells(t), loop}}]
 
-# a path head, n, .., tail tip as the hint to go to n
-def hint(xs: List<&2, U32>, +apple: U32, last: S.Cell) -> List<&2, P.Hint>:
-  match xs:
-    case h <> +n <> t:
-      [P.Hint{cell(n), cells(t, tip(U32.is_eq(n, apple), last))}]
-    case _:
+# The way to the apple is places 1 .. best of the cycle. The loop for when the
+# snake is there is the next spare - 1 cells, going round.
+def advice(r: U32 & List<&2, U32>, +spare: Nat) -> List<&2, P.Hint>:
+  match r:
+    case Tuple{best, Nil{}}:
       Nil{}
+    case Tuple{best, x <> +t}:
+      +n = U32.to_nat(best)
+      hint(List.take(&2, U32, t, n), cells(List.take(&2, U32, join(List.drop(&2, U32, t, n), t), S.pred(spare))))
 
-# advice after up to n edits
+def spot(+cycle: List<&2, U32>, +tail: List<&2, U32>, +spare: Nat, +apple: U32, +least: U32) -> Spot:
+  Spot{cycle, tail, U32.from_nat(spare), settled(List.drop(&2, U32, cycle, 1n+spare), tail, 1, 1), find(cycle, apple, 0), least}
+
+def place(s: Spot) -> U32:
+  Spot{cycle, tail, spare, order, ap, least} = s
+  ap
+
+def advise.at(n: Nat, +s: Spot, +seed: U32, +spare: Nat) -> List<&2, P.Hint>:
+  advice(improve(n, s, seed, place(s)), spare)
+
+# the cells after the head along a route, and how many of the tail's cells are
+# among them
+def ahead(route: P.Route) -> List<&2, U32>:
+  match route:
+    case P.Cycle{loop}:
+      codes(loop)
+    case P.Walk{x, rest, loop}:
+      code(x) <> join(codes(rest), codes(loop))
+
+def passed(route: P.Route) -> Nat:
+  match route:
+    case P.Cycle{loop}:
+      0n
+    case P.Walk{x, rest, loop}:
+      List.length(&2, S.Cell, rest)
+
+# The cycle through the whole board: the head, the way to the apple, the rest of
+# the loop, and the body, from the tail on, where it will be at the apple.
+def round(+head: U32, body: List<&2, U32>, +route: P.Route) -> List<&2, U32>:
+  +tail = List.reverse(&2, U32, body)
+  List.take(&2, U32, head <> join(ahead(route), List.drop(&2, U32, tail, passed(route))),
+    Nat.add(P.spare(route), 1n+List.length(&2, U32, tail)))
+
+# advice after up to 3n edits
 def advise(+seed: U32, n: Nat, s: P.Player) -> List<&2, P.Hint>:
   match s:
-    case P.Player{S.Playing{+head, +body, apple}, plan, patience}:
-      +last = P.last(body, head)
-      +xs = {code(head) <> codes(plan, code(last)) : List<&2, U32>}
+    case P.Player{S.Playing{+head, body, +apple}, +route, patience}:
+      +h = code(head)
       +a = code(apple)
-      hint(improve(n, U32.from_nat(List.length(&2, U32, xs)), find(xs, a, 0), steps(code(head), a), seed, xs), a, last)
+      +b = codes(body)
+      +spare = P.spare(route)
+      advise.at(n, spot(join(round(h, b, route), [h]), List.reverse(&2, U32, h <> b), spare, a, steps(h, a)), seed, spare)
     case _:
       Nil{}
