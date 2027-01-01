@@ -3,6 +3,8 @@
 A Snake player written in [Bend 2](https://github.com/bendlang/bend) that is
 proven to always win without just tracing a fixed Hamiltonian cycle.
 
+https://github.com/user-attachments/assets/f1760a01-ef41-486e-ac32-a22f850f638e
+
 The player goes for the apple however it likes, as long as it holds a
 certificate that it can still win. That is either:
 
