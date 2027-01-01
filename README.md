@@ -1,4 +1,4 @@
-# ouroboros
+# hamilcut
 
 A Snake player written in [Bend 2](https://github.com/bendlang/bend) that is
 proven to always win without just tracing a fixed Hamiltonian cycle.
@@ -22,7 +22,7 @@ You need Bend 2 (`yay -S bend-bin` on Arch) and clang.
 ```sh
 bend PROOF.bend                               # check every proof
 bend PROOF.bend --verdict                     # again with Bend's strict kernel; needs Lean 4.34.0
-bend main.bend -o ouroboros && ./ouroboros    # watch it; add a number to fix the seed
+bend main.bend -o hamilcut && ./hamilcut      # watch it; add a number to fix the seed
 bend stats.bend -o stats && ./stats           # compare with plain cycle following
 ./stats 8 8 6                                 # columns, rows, log2 of the number of games
 ```
@@ -35,8 +35,8 @@ is a whole game in seconds. Set the speed in moves a second with `--speed`, or
 with the keys while it runs:
 
 ```sh
-./ouroboros --speed 20        # 20 moves a second
-./ouroboros --speed 20 7      # the same, with seed 7
+./hamilcut --speed 20         # 20 moves a second
+./hamilcut --speed 20 7       # the same, with seed 7
 ```
 
 | Key | |
@@ -141,3 +141,7 @@ The proof counts moves. Every move that does not eat uses up patience or, once
 that is out, brings the snake one step closer to the apple along its route, and no
 route to an apple is longer than the board has cells. Every apple leaves one cell
 less to fill.
+
+## License
+
+[0BSD](LICENSE): do whatever you like with it.

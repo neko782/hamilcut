@@ -1,7 +1,7 @@
 # Watch the verified player. Every move comes from run.bend's `tick`, the
 # function LAWS.bend's `program_plays` is about.
 #
-#   bend main.bend -o ouroboros && ./ouroboros [--speed N] [seed]
+#   bend main.bend -o hamilcut && ./hamilcut [--speed N] [seed]
 #
 # N is in moves a second, 0 for as fast as it goes, which is also the default.
 #
@@ -207,7 +207,7 @@ def view(s: Screen) -> Screen & Image:
 def play(delay: Nat, +seed: U32) -> IO(Unit):
   do IO<Unit>:
     IO.print("seed " ++ U32.show(seed))
-    App.run(~Screen, ~App{view, tick}, "ouroboros", 1024, 1024, draw(new(seed, True{}, True{}, delay)))
+    App.run(~Screen, ~App{view, tick}, "hamilcut", 1024, 1024, draw(new(seed, True{}, True{}, delay)))
 
 # xorshift never leaves 0
 def sown(seed: U32) -> U32:
@@ -229,7 +229,7 @@ def number(+s: String) -> Maybe<&2, U32>:
   Bool.pick(Maybe<&2, U32>, digits(s), U32.read(s), None{})
 
 def usage() -> IO(Unit):
-  IO.print("usage: ouroboros [--speed N] [seed]\n  N: moves a second, 0 for as fast as it goes")
+  IO.print("usage: hamilcut [--speed N] [seed]\n  N: moves a second, 0 for as fast as it goes")
 
 def with_seed(seed: Maybe<&2, U32>, delay: Nat) -> IO(Unit):
   match seed:
